@@ -164,7 +164,7 @@ function creaPartita(giocatori, opzioni, casuale) {
   if (giocatori.length < 2 || giocatori.length > 6) no('Servono da 2 a 6 giocatori.');
   const s = {
     versione: 1,
-    opzioni: { giri: Number.isInteger(opzioni && opzioni.giri) && opzioni.giri > 0 ? opzioni.giri : 0 },
+    opzioni: { giri: Number.isInteger(opzioni && opzioni.giri) && opzioni.giri > 0 ? opzioni.giri : 0, senzaAste: !!(opzioni && opzioni.senzaAste) },
     giocatori: mescola(giocatori.map(g => ({
       id: g.id, nome: g.nome, pedina: g.pedina, soldi: regole.soldiIniziali, pos: 0,
       nebbia: false, tentativi: 0, carte: [], fallito: false, ultimoScambio: -99
@@ -466,13 +466,13 @@ function fallimento(s, g) {
   } else {
     for (const c of g.carte) s.mazzi[c.mazzo].push(c.id);
     for (const i of mie) { s.proprieta[i].di = null; s.proprieta[i].ipotecata = false; }
-    s.codaAste.push(...mie);
+    if (!s.opzioni.senzaAste) s.codaAste.push(...mie);
   }
   g.soldi = 0; g.carte = []; g.fallito = true; g.fallitoAl = s.contaRegistro;
   g.nebbia = false;
   s.debiti = s.debiti.filter(d => d.da !== g.id && d.a !== g.id);
   if (corrente(s).id === g.id) s.daFare = [];
-  annota(s, `${g.nome} va in bancarotta. ${creditore ? `Tutto ${aChi(creditore)}.` : 'La banca mette tutto all\'asta.'}`, g.id);
+  annota(s, `${g.nome} va in bancarotta. ${creditore ? `Tutto ${aChi(creditore)}.` : s.opzioni.senzaAste ? 'Le sue proprietà tornano libere.' : 'La banca mette tutto all\'asta.'}`, g.id);
   evento(s, 'bancarotta', { chi: g.id, a: creditore ? creditore.id : null });
   if (vivi(s).length === 1) concludi(s);
 }
@@ -595,7 +595,7 @@ const AZIONI = {
   compra(s, g) {
     turnoIn(s, g, 'compra');
     const c = caselle[g.pos];
-    if (g.soldi < c.prezzo) no('Non hai abbastanza schei: ipoteca qualcosa o lascia all\'asta.');
+    if (g.soldi < c.prezzo) no('Non hai abbastanza schei: ipoteca qualcosa o rinuncia.');
     g.soldi -= c.prezzo;
     s.proprieta[g.pos].di = g.id;
     evento(s, 'soldi', { chi: g.id, quanto: -c.prezzo });
@@ -606,8 +606,8 @@ const AZIONI = {
 
   rifiuta(s, g) {
     turnoIn(s, g, 'compra');
-    annota(s, `${g.nome} non compra ${caselle[g.pos].nome}.`, g.id);
-    s.codaAste.push(g.pos);
+    annota(s, `${g.nome} non compra ${caselle[g.pos].nome}${s.opzioni.senzaAste ? ': resta libera' : ''}.`, g.id);
+    if (!s.opzioni.senzaAste) s.codaAste.push(g.pos);
     avanti(s);
   },
 

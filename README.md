@@ -17,6 +17,10 @@ Si gioca finché chi ospita tiene aperto il gioco. Se lo chiude, la partita è s
 1. In playit.gg crea un tunnel **TCP** verso la porta locale **3100**.
 2. Nella sala d'attesa scrivi l'indirizzo del tunnel (per esempio `nome.gl.at.ply.gg:12345`) nel campo apposito. Resta salvato e finisce da solo negli inviti.
 
+### Con o senza aste
+
+Nella sala d'attesa chi ospita sceglie quanto durano le aste, oppure **Senza aste**: chi non compra passa oltre e la casella resta libera per il prossimo.
+
 ## Comandi
 
 La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. Clic su una casella (o sul suo modellino) per la carta, clic su un giocatore per le sue proprietà. Ipoteche, vendite, scambi e altre mosse senza ritorno chiedono conferma. "Grafica", nel menu, cambia qualità (alta, media, bassa).

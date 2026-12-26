@@ -281,10 +281,13 @@ func _azioni() -> void:
 		"carta": azioni.visible = false # il pulsante sta sulla carta
 		_: _blocco("Hai finito?", "", [_tasto("Passa il turno", {"tipo": "passaTurno"}, "Primo"), cantieri], true)
 func _indebitato() -> bool: return m.partita.fase == "debito" and m.puoi.tocca
+func _senza_aste() -> bool: return m.partita.opzioni.get("senzaAste", false) # manca nelle partite salvate prima
 func _compra() -> Array:
 	var i := int(_g(m.tu).pos)
 	var c := _casella(i)
-	return [_tasto("Compra per " + Stile.schei(c.prezzo), {"tipo": "compra"}, "Primo", m.puoi.compra),
+	var compra := _tasto("Compra per " + Stile.schei(c.prezzo), {"tipo": "compra"}, "Primo", m.puoi.compra)
+	if _senza_aste(): return [compra, _tasto("Non comprare", {"tipo": "rifiuta"})]
+	return [compra,
 		_delicato("Lascia all'asta", "Button", "Lasciare %s all'asta?" % c.nome, "Se la porta via chi offre di più, anche per molto meno di %s. Puoi fare un'offerta anche tu." % Stile.schei(c.prezzo), "All'asta", {"tipo": "rifiuta"}, func(): return m.partita.fase == "compra" and m.puoi.tocca and int(_g(m.tu).pos) == i)]
 func _centrato(t: String, grande: int, carattere: Font = null) -> Label: return Stile.centrato(t, grande, Stile.K, carattere)
 func _fila(tasti: Array, spazio := 12) -> HBoxContainer: var r := Stile.riga(tasti, spazio); r.alignment = BoxContainer.ALIGNMENT_CENTER; return r
@@ -427,7 +430,7 @@ func _contratto(i: int) -> Control:
 	var bottoni := []
 	if m.partita.fase == "compra" and m.puoi.tocca and int(_g(m.tu).pos) == i:
 		bottoni = _compra()
-		if not m.puoi.compra: bottoni.push_front(Stile.entro(Stile.centrato("Ti mancano %s: ipoteca qualcosa o lasciala all'asta." % Stile.schei(c.prezzo - _g(m.tu).soldi), 17, Stile.K, null, true), Contratto.INTERO - 30))
+		if not m.puoi.compra: bottoni.push_front(Stile.entro(Stile.centrato("Ti mancano %s: ipoteca qualcosa o %s." % [Stile.schei(c.prezzo - _g(m.tu).soldi), "vai avanti" if _senza_aste() else "lasciala all'asta"], 17, Stile.K, null, true), Contratto.INTERO - 30))
 	elif p.di == m.tu: bottoni = _gestione(i)
 	if torna: bottoni.append(Stile.tasto("Tutte le tue" if torna == m.tu else "Tutte le sue", func(): di_chi = torna; scheda = -1; _lato(), "Piano"))
 	tasti = Stile.colonna(bottoni, 7)

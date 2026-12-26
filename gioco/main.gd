@@ -252,7 +252,7 @@ func sala() -> void:
 		var b := _scelta_pedina(p, gruppo, di == stanza.tu, di == null or di == stanza.tu, func(): preferenze.pedina = p.id; salva(); rete.manda({"t": "cambia", "pedina": p.id}))
 		b.custom_minimum_size = Vector2(62, 62); scelte.add_child(b)
 	figli.append_array([Stile.testo("La tua pedina", 17, Stile.K, Stile.titoli), scelte, Stile.filo()])
-	for v in [["Quanto si gioca", "giri", [[0, "A oltranza"], [10, "10 giri"], [20, "20 giri"], [30, "30 giri"]]], ["Tempo per le aste", "asta", [[8, "8 s"], [15, "15 s"], [25, "25 s"]]], ["Passo dei bot", "velocita", [["calma", "Calmo"], ["normale", "Normale"], ["svelta", "Svelto"]]]]:
+	for v in [["Quanto si gioca", "giri", [[0, "A oltranza"], [10, "10 giri"], [20, "20 giri"], [30, "30 giri"]]], ["Aste", "asta", [[0, "Senza aste"], [8, "8 s"], [15, "15 s"], [25, "25 s"]]], ["Passo dei bot", "velocita", [["calma", "Calmo"], ["normale", "Normale"], ["svelta", "Svelto"]]]]:
 		var r := Stile.riga([Stile.largo(Stile.testo(v[0], 18))], 4)
 		for x in v[2]:
 			var b := Stile.tasto(x[1], func(): rete.manda({"t": "opzioni", "opzioni": {v[1]: x[0]}}), "Piano", capo)

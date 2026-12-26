@@ -42,6 +42,7 @@ func _ready() -> void:
 		for i in int(voci[2]): _premi(main.schermo, "Aggiungi un bot"); await _un_po(0.4)
 		while main.stanza.giocatori.size() < int(voci[1]) + int(voci[2]): await _un_po(0.2)
 		_premi(main.schermo, "A oltranza" if OS.get_environment("BASSOPOLI_LUNGA") else "10 giri"); _premi(main.schermo, "Svelto"); await _un_po(0.4)
+		if OS.get_environment("BASSOPOLI_SENZA"): _premi(main.schermo, "Senza aste"); await _un_po(0.4)
 		await _scatta("sala"); _premi(main.schermo, "Comincia la partita")
 	while main.stanza.get("partita") == null: await _un_po(0.2)
 	print(voci[0], ": partita cominciata")
@@ -124,6 +125,7 @@ func _gioca() -> void:
 		await _un_po(0.25 if Engine.time_scale == 1 else 0.02)
 		if main.occupato or p.m.is_empty(): continue
 		var s: Dictionary = p.m.partita
+		if s.asta != null and p._senza_aste(): push_error("asta in una partita senza aste")
 		if s.fase == "finita":
 			await _scatta("fine")
 			print(voci[0], ": FINITA dopo ", mosse, " mosse, giro ", s.giro, ", vince ", p._g(s.vincitore).nome, ", soldi ", s.giocatori.map(func(g): return g.soldi)); get_tree().quit(); return
@@ -140,4 +142,5 @@ func _gioca() -> void:
 		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button") + (_tutti(p.lato, "Button") if s.fase == "compra" and p.m.puoi.tocca else [])).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica", "Tutte", "×"])
 		if b.is_empty() or p.inviato >= 0: continue
 		var quale: Button = b[0] if randf() < 0.75 else b.pick_random()
-		mosse += 1; quale.pressed.emit()
+		mosse += 1; if quale.text in ["Non comprare", "Lascia all'asta"]: print(voci[0], ": preme ", quale.text)
+		quale.pressed.emit()

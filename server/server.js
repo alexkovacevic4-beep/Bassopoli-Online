@@ -35,7 +35,7 @@ const TEMPI = {
   bot: 1               // moltiplicatore dei tempi dei bot e delle animazioni
 };
 const VELOCITA = { calma: 1.5, normale: 1, svelta: 0.5 };
-const DURATE_ASTA = [8, 15, 25];
+const DURATE_ASTA = [0, 8, 15, 25]; // 0 = si gioca senza aste
 const GIRI = [0, 10, 15, 20, 30];
 
 const casuale = n => crypto.randomInt(n);
@@ -415,7 +415,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       inSala(st);
       if (st.giocatori.length < 2) no('Serve almeno un altro giocatore: invita qualcuno o aggiungi un bot.');
       st.ferma = false; st.animazioneFino = 0; st.asta = null;
-      applica(st, M.creaPartita(st.giocatori, { giri: st.opzioni.giri }, casuale));
+      applica(st, M.creaPartita(st.giocatori, { giri: st.opzioni.giri, senzaAste: st.opzioni.asta === 0 }, casuale));
     },
     rivincita(ws) {
       const st = daCapo(ws);

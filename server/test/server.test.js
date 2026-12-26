@@ -210,6 +210,13 @@ describe('server', { concurrency: true }, () => {
     await srv.chiudi();
   });
 
+  test('la stanza senza aste fa partire una partita senza aste', con({}, async srv => {
+    const tel = await stanza(srv, 2);
+    tel[0].manda({ t: 'opzioni', opzioni: { asta: 0 } });
+    await tel[1].finche(() => tel[1].stato.opzioni.asta === 0);
+    await comincia(tel);
+    assert.equal(tel[1].stato.partita.opzioni.senzaAste, true);
+  }));
   test('scambio tra telefoni, con controproposta', con({}, async srv => {
     const tel = await stanza(srv, 2); await comincia(tel);
     const [a, b] = tel, st = await prepara(srv, tel, s => { s.proprieta[1].di = a.id; s.proprieta[3].di = b.id; });

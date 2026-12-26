@@ -8,7 +8,7 @@ const caso = require('./caso');
 
 function gioca(n, limite, conti) {
   const rnd = caso(1000 + n), numero = 2 + n % 5, giri = n % 4 === 3 ? 20 : 0;
-  let s = M.creaPartita(pedine.slice(0, numero).map((p, i) => ({ id: 'p' + i, nome: nomiBot[i], pedina: p.id })), { giri }, rnd);
+  let s = M.creaPartita(pedine.slice(0, numero).map((p, i) => ({ id: 'p' + i, nome: nomiBot[i], pedina: p.id })), { giri, senzaAste: n % 3 === 2 }, rnd); // una su tre senza aste
   let mosse = 0;
   try {
     while (s.fase !== 'finita' && s.contaTurni < limite) {
@@ -28,6 +28,7 @@ function gioca(n, limite, conti) {
         s = M.agisci(s, chi, az, rnd);
       }
       const guai = M.verifica(s);
+      if (n % 3 === 2 && (s.asta || s.codaAste.length)) guai.push('asta in una partita senza aste');
       if (guai.length) throw new Error(guai.join('; '));
     }
   } catch (e) {

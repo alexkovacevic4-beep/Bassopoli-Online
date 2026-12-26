@@ -168,6 +168,20 @@ test('asta: rilancio minimo, offerta superata, ritiro, scadenza', () => {
   sano(s);
 });
 
+test('senza aste: chi non compra passa oltre e la casella resta libera', () => {
+  let s = nuova(3, { senzaAste: true });
+  s = M.agisci(M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2)), 'a', { tipo: 'rifiuta' });
+  assert.equal(s.asta, null); assert.equal(s.fase, 'fine');
+  assert.equal(s.proprieta[CASTELBALDO].di, null); assert.equal(G(s, 'a').soldi, 1500);
+  s = M.agisci(s, 'a', { tipo: 'passaTurno' });
+  assert.equal(M.agisci(s, 'b', { tipo: 'tira' }, dadi(1, 2)).fase, 'compra', 'chi ci passa dopo la può comprare');
+  // anche fallendo verso la banca non parte nessuna asta
+  s = nuova(3, { senzaAste: true });
+  dai(s, 'a', MASI); s.proprieta[MASI].ipotecata = true; G(s, 'a').soldi = 10; G(s, 'a').pos = 1;
+  s = M.agisci(M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2)), 'a', { tipo: 'bancarotta' });
+  assert.ok(G(s, 'a').fallito); assert.equal(s.asta, null); assert.deepEqual(s.proprieta[MASI], { di: null, case: 0, ipotecata: false });
+  sano(s);
+});
 test('bancarotta verso un giocatore: passa tutto al creditore', () => {
   let s = nuova();
   dai(s, 'b', BAONE, ARQUA); s.proprieta[BAONE].case = s.proprieta[ARQUA].case = 5; s.banca.capannoni = 10;
