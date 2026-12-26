@@ -9,7 +9,7 @@ var ui := Control.new()
 var schermo := Control.new() # menu o sala
 var avvisi := VBoxContainer.new()
 var linea: PanelContainer
-var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "intero": false, "tunnel": "", "posti": {}}
+var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "intero": false, "suoni": 100, "musica": 100, "tunnel": "", "posti": {}}
 var archivio := "user://preferenze.json"
 
 var stanza := {} # ultimo stato mostrato
@@ -32,6 +32,7 @@ func _ready() -> void:
 	if not dati.pedine.any(func(p): return p.id == preferenze.pedina): preferenze.pedina = "spritz" # scelta prima che le pedine cambiassero
 	if preferenze.intero: metti_schermo(true)
 	get_window().size_changed.connect(_segui_finestra, CONNECT_DEFERRED) # a passaggio finito: a metà la finestra dice altro
+	add_child(Suoni.new()); Suoni.regola("Suoni", preferenze.suoni); Suoni.regola("Musica", preferenze.musica)
 	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
 	add_child(rete)
 	server = OS.get_environment("BASSOPOLI_SERVER") if OS.get_environment("BASSOPOLI_SERVER") else FileAccess.get_file_as_string("res://dati/server.txt").strip_edges()
@@ -45,7 +46,8 @@ func _ready() -> void:
 	avvisi.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70); avvisi.grow_horizontal = Control.GROW_DIRECTION_BOTH; avvisi.alignment = BoxContainer.ALIGNMENT_BEGIN; avvisi.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(avvisi)
 	var icone := Icone.new(); add_child(icone)
 	await icone.scatta(dati.pedine)
-	menu()
+	menu(); Suoni.continua("musica", 1.0)
+	for f in Suoni.strani: avviso("Audio da controllare (nome o formato): " + f)
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--auto="): add_child(load("res://strumenti/automatico.gd").new(self, a.trim_prefix("--auto=")))
 
 func _exit_tree() -> void: Ospite.spegni()
@@ -218,6 +220,7 @@ func menu() -> void:
 	figli.append(Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]))
 	if Ospite.possibile() or not server: figli.append(Stile.tasto("Ospita dal tuo PC", ospita, "Button" if server else "Primo"))
 	figli.append_array([
+		Stile.riga(_tasti_volume()) if Suoni.file else null,
 		Stile.riga([_tasto_qualita(), _tasto_schermo(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
 	_foglio(figli)
 
@@ -238,6 +241,19 @@ func _tasto_qualita() -> Button:
 		tavolo.metti_qualita(preferenze.qualita); salva(); scrivi.call())
 	scrivi.call()
 	return b
+
+## Compaiono solo se nella cartella `audio` c'è qualcosa da sentire.
+func _tasti_volume() -> Array:
+	var tasti := []
+	for canale in (["Suoni"] if Suoni.ha_suoni() else []) + (["Musica"] if Suoni.ha_musica() else []):
+		var chiave: String = canale.to_lower()
+		var b := Button.new(); b.theme_type_variation = "Piano"; tasti.append(b)
+		var scrivi := func(): b.text = "%s: %s" % [canale, "%d%%" % preferenze[chiave] if preferenze[chiave] else "no"]
+		b.pressed.connect(func():
+			preferenze[chiave] = {100: 60, 60: 30, 30: 0}.get(int(preferenze[chiave]), 100)
+			Suoni.regola(canale, preferenze[chiave]); salva(); scrivi.call())
+		scrivi.call()
+	return tasti
 
 ## Finestra normale o schermo intero in finestra: la seconda copre tutto senza bordi, e con Alt+Tab si passa subito ad altro.
 var modo_finestra := Window.MODE_WINDOWED # normale o ingrandita: ci si torna quando si esce dallo schermo intero

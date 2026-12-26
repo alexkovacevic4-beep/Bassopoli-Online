@@ -317,6 +317,7 @@ func _costruisci(i: int, quante: int) -> void:
 	if nuovo: edifici[i] = {"quante": 0, "pezzi": []}
 	var e: Dictionary = edifici[i]
 	if e.quante == quante: return
+	if not nuovo and quante > e.quante: Suoni.suona("cantiere")
 	var c: Dictionary = mappa.caselle[i]
 	if quante == 5 or e.quante == 5:
 		for x in e.pezzi: x.queue_free()
@@ -357,6 +358,7 @@ func _ferma_dadi(facce: Array) -> void:
 		dadi[i].get_child(0).quaternion = P.giro_faccia(int(facce[i]), 2)
 ## `seme` è uguale per tutti: così ogni giocatore vede lo stesso lancio.
 func _tira(facce: Array, seme: int) -> void:
+	Suoni.suona("dadi")
 	scena = "dadi"; inquadra(DADI * Vector3(0.86, 0, 1), 18.0, 42.0, -14.0, 0.35)
 	var l: Dictionary = lanci[hash(seme) % lanci.size()]
 	var foto: PackedFloat32Array = l.fotogrammi
@@ -366,6 +368,7 @@ func _tira(facce: Array, seme: int) -> void:
 	var ultimo := foto.size() / 14 - 1
 	var fermi := DADI * Vector3(1, 0, 1) + (Vector3(foto[ultimo * 14], 0, foto[ultimo * 14 + 2]) + Vector3(foto[ultimo * 14 + 7], 0, foto[ultimo * 14 + 9])) / 2
 	var vicino := false
+	var sentito := 0 # fino a che fotogramma si sono già ascoltati i rimbalzi
 	var t := 0.0
 	while true:
 		if t > 0.75 and not vicino: vicino = true; inquadra(fermi + Vector3(-0.4, 0, 0.4), 12.0, 56.0, -8.0, 0.4) # si avvicina mentre i dadi si fermano
@@ -376,10 +379,18 @@ func _tira(facce: Array, seme: int) -> void:
 			var b := a + 14
 			dadi[i].position = DADI + Vector3(foto[a], foto[a + 1], foto[a + 2]).lerp(Vector3(foto[b], foto[b + 1], foto[b + 2]), x - k)
 			dadi[i].quaternion = Quaternion(foto[a + 3], foto[a + 4], foto[a + 5], foto[a + 6]).normalized().slerp(Quaternion(foto[b + 3], foto[b + 4], foto[b + 5], foto[b + 6]).normalized(), x - k)
+		while sentito < k: sentito += 1; _rimbalzi(foto, sentito)
 		if x >= ultimo: break
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	await _pausa(maxf(0.1, 1.9 - t))
+
+## Il dado stava cadendo e di colpo non cade più: ha battuto sul tavolo.
+func _rimbalzi(foto: PackedFloat32Array, k: int) -> void:
+	for i in 2:
+		var y := func(f: int) -> float: return foto[f * 14 + i * 7 + 1]
+		var cade: float = (y.call(k - 1) - y.call(k)) * 60.0
+		if cade > 0.8 and (y.call(k) - y.call(k + 1)) * 60.0 < cade * 0.4: Suoni.suona("dado", clampf(cade / 7.0, 0.15, 1.0))
 
 func _cammina(id: String, da: int, passi: int) -> void:
 	if not pedine.has(id) or passi == 0: return
@@ -400,6 +411,7 @@ func _cammina(id: String, da: int, passi: int) -> void:
 			n.position = via.lerp(meta, q) + Vector3(0, sin(q * PI) * 0.42, 0)
 			n.rotation.y = lerpf(giro, g2, minf(1.0, q * 1.6)), 0.0, 1.0, dura)
 		await t.finished
+		Suoni.suona("passo")
 	pos[id] = posmod(da + passi, 40)
 	_schiera(); _salta(pos[id])
 	_mostra_casella(pos[id], 11.5, 40.0, 1.0)
@@ -410,6 +422,7 @@ func _cammina(id: String, da: int, passi: int) -> void:
 func _caigo(id: String) -> void:
 	if not pedine.has(id): return
 	var n: Node3D = pedine[id]
+	Suoni.suona("nebbia")
 	scena = "nebbia"; inquadra(Vector3(n.position.x * 0.5, 0, n.position.z * 0.5 + 0.8), 21.0, 38.0, -n.position.x * 2.0, 0.6)
 	if livello != "bassa":
 		amb.volumetric_fog_enabled = true
@@ -423,26 +436,28 @@ func _caigo(id: String) -> void:
 	await _pausa(1.3)
 	var t := create_tween(); t.tween_property(nebbia, "density", 0.0, 1.6); t.tween_callback(func(): amb.volumetric_fog_enabled = false)
 
-## Un timbro vero: scende sulla casella, preme, si rialza e lascia l'inchiostro. Dura 2 secondi.
+## Un timbro vero: scende sulla casella, preme, si rialza e lascia l'inchiostro. È girato secondo la casella. Dura 2 secondi.
 func _timbra(i: int) -> void:
 	var c: Dictionary = mappa.caselle[i]
 	# verso il centro del tabellone, così non schiaccia la pedina di chi compra
-	var dove := Vector3(c.x - c.fuori[0] * 0.52, 0, c.z - c.fuori[1] * 0.4)
+	var fuori := Vector3(c.fuori[0], 0, c.fuori[1])
+	var dove := Vector3(c.x, 0, c.z) - fuori * 0.4
+	var verso := PI / 2 * fuori.x # le scritte in alto e in basso sono dritte, sui lati il timbro segue la fascia colorata
 	scena = "timbro"; inquadra(Vector3(c.x * 0.94, 0.1, c.z * 0.94 + 0.2), 10.4, 58.0, -c.x * 1.2, 0.3, 1.9)
 	var n := P.timbro(); add_child(n)
-	n.position = dove + Vector3(0.5, 3.4, 0.5); n.rotation = Vector3(0.25, 0.5, -0.2)
+	n.position = dove + Vector3(0.5, 3.4, 0.5); n.rotation = Vector3(0.25, verso + 0.5, -0.2)
 	var t := create_tween()
-	t.tween_property(n, "position", dove + Vector3(0, 0.95, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.parallel().tween_property(n, "rotation", Vector3(0, 0.14, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(n, "position", dove + Vector3(0, 0.95, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.parallel().tween_property(n, "rotation", Vector3(0, verso + 0.14, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_property(n, "position", dove, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await t.finished
 	var foglio := PlaneMesh.new(); foglio.size = Vector2(0.96, 0.384)
 	var m := StandardMaterial3D.new(); m.albedo_texture = impronta; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.96, 0.94, 0.94); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.render_priority = 2; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var segno := P.pezzo(foglio, m, dove + Vector3(0, 0.014, 0), Vector3(0, 0.14, 0)); segno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(segno)
-	scossa = 1.0; timbrata.emit(i); _salta(i)
-	for k in [-1.0, 1.0]: _nuvola(dove + Vector3(k * 0.5, 0.05, 0.1))
+	var segno := P.pezzo(foglio, m, dove + Vector3(0, 0.014, 0), Vector3(0, verso + 0.14, 0)); segno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(segno)
+	scossa = 1.0; Suoni.suona("timbro"); timbrata.emit(i); _salta(i)
+	for k in [-1.0, 1.0]: _nuvola(dove + Vector3(k * 0.5, 0.05, 0.1).rotated(Vector3.UP, verso))
 	var su := create_tween()
 	su.tween_property(n, "scale", Vector3(1.04, 0.86, 1.04), 0.05); su.tween_property(n, "scale", Vector3.ONE, 0.12)
-	su.tween_property(n, "position", dove + Vector3(0.5, 3.6, 0.7), 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); su.parallel().tween_property(n, "rotation", Vector3(0.3, 0.5, -0.25), 0.42)
+	su.tween_property(n, "position", dove + Vector3(0.5, 3.6, 0.7), 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); su.parallel().tween_property(n, "rotation", Vector3(0.3, verso + 0.5, -0.25), 0.42)
 	su.tween_callback(n.queue_free)
 	var via := create_tween(); via.tween_interval(7.0); via.tween_property(m, "albedo_color:a", 0.0, 1.0); via.tween_callback(segno.queue_free)
 	await _pausa(1.39)
@@ -453,7 +468,7 @@ func treno(i: int) -> void:
 	var p: Vector3 = monumenti[i].position
 	var k := 0
 	for j in linea.size(): if linea[j].distance_squared_to(p) < linea[k].distance_squared_to(p): k = j
-	fermata = fposmod(tappe[k] + TRENO * 0.55, tappe[-1]); sosta = 0.0; treno_in_scena = true; in_primo_piano = 9.0
+	fermata = fposmod(tappe[k] + TRENO * 0.55, tappe[-1]); sosta = 0.0; treno_in_scena = true; in_primo_piano = 9.0; Suoni.suona("fischio")
 func _punto(s: float) -> Vector3:
 	s = fposmod(s, tappe[-1])
 	var i := clampi(tappe.bsearch(s), 1, linea.size() - 1)
@@ -467,6 +482,7 @@ func _muovi_treno(dt: float) -> void:
 		if manca < 0.03 or manca > tappe[-1] - 0.1: fermata = -1.0; sosta = 1.6
 	passo_treno = lerpf(passo_treno, voglio, 1.0 - exp(-dt * (7.0 if voglio < passo_treno else 1.8)))
 	corsa = fposmod(corsa + dt * passo_treno, tappe[-1])
+	Suoni.continua("treno", (1.0 if treno_in_scena else 0.5 if fermata >= 0 and not vetrina else 0.0) * clampf(passo_treno / 2.5, 0.0, 1.0)) # quando gira per conto suo non si sente
 	for i in 3:
 		var c: Node3D = carrozze[i]
 		var s := corsa - (i + 0.5) * 0.53 * TRENO

@@ -206,9 +206,9 @@ describe('server', { concurrency: true }, () => {
     const tel = await stanza(srv, 2), codice = tel[0].codice;
     await comincia(tel);
     const copiaDi = t => t.arrivati.filter(m => m.t === 'copia').at(-1);
-    const turno = tel.find(t => t.stato.puoi.tira) || tel[0];
-    await turno.finche(() => copiaDi(turno), 'prima copia');
-    const vecchia = copiaDi(tel[1]).copia, prima = tel[0].stato.partita.versioneStato;
+    const turno = tel.find(t => t.stato.puoi.tocca);
+    await turno.finche(() => tel.every(copiaDi), 'prima copia');
+    const vecchia = copiaDi(tel[0]).copia, prima = tel[0].stato.partita.versioneStato;
     turno.azione({ tipo: 'tira' });
     await tel[0].finche(() => tel[0].stato.partita.versioneStato > prima, 'mossa');
     await srv.chiudi(); // spento appena dopo la mossa: l'ultima copia deve arrivare lo stesso

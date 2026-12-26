@@ -29,10 +29,14 @@ Nella sala d'attesa chi ospita sceglie quanto durano le aste, oppure **Senza ast
 
 La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. Clic su una casella (o sul suo edificio nel plastico) per la carta, clic su un giocatore per le sue proprietà. Per scambiare: "Scambia" quando tocca a te, oppure "Proponi uno scambio" dal pannello o dalla carta di un altro giocatore, anche fuori dal tuo turno; chi riceve può accettare, rilanciare, rifiutare o pensarci. Ipoteche, vendite, scambi e altre mosse senza ritorno chiedono conferma. "Grafica", nel menu, cambia qualità (alta, media, bassa); "Schermo", o F11, passa dalla finestra allo schermo intero in finestra e viceversa.
 
+## Suoni
+
+Si aggiungono mettendo i file (`.ogg`, `.mp3`, `.wav`) in `gioco/audio` con il nome giusto, per esempio `dadi.mp3`, `treno.ogg`, `passo.wav`: l'elenco è in `gioco/audio/LEGGIMI.txt`. Quelli che mancano non suonano. I tasti "Suoni" e "Musica" compaiono nel menu quando c'è almeno un file.
+
 ## Com'è fatto
 
 - `server/`: `engine.js` ha le regole, `bot.js` i bot, `server.js` stanze, orologio e salvataggi, `data.js` paesi, prezzi e carte. Decide tutto il server, dadi compresi. Prove: `npm test`.
-- `gioco/`: il progetto Godot 4.8. `main.gd` schermate e connessione, `partita.gd` interfaccia di gioco, `contratto.gd` le carte delle proprietà, `ventaglio.gd` le proprietà in mano, `banconote.gd` gli schei, `scambio.gd` la finestra degli scambi, `pezzi.gd` pedine e modelli 3D, `monumenti.gd` gli edifici della Bassa, `stile.gd` colori e pulsanti, `tavolo.gd` il tabellone 3D e le animazioni, `sfondo.gd` il tavolo apparecchiato e la veranda intorno, `ospite.gd` accende il server.
+- `gioco/`: il progetto Godot 4.8. `main.gd` schermate e connessione, `partita.gd` interfaccia di gioco, `contratto.gd` le carte delle proprietà, `ventaglio.gd` le proprietà in mano, `banconote.gd` gli schei, `scambio.gd` la finestra degli scambi, `pezzi.gd` pedine e modelli 3D, `monumenti.gd` gli edifici della Bassa, `stile.gd` colori e pulsanti, `tavolo.gd` il tabellone 3D e le animazioni, `suoni.gd` l'audio, `sfondo.gd` il tavolo apparecchiato e la veranda intorno, `ospite.gd` accende il server.
 - Se cambi `data.js` lancia `npm run dati`, che aggiorna la copia nel gioco. Tabellone, mazzi, icone, timbro, banconote ed etichette sono immagini: si rifanno con `node disegni/stampa.js` (serve Chrome, Edge o Brave) e poi aprendo il progetto in Godot.
 - Il plastico al centro del tabellone lo costruisce `gioco/strumenti/plastico.gd` (paesi, strade, colli, binari, alberi): se lo cambi, i comandi per rifarlo sono in cima al file.
 - I lanci dei dadi sono registrati con la fisica vera (`gioco/strumenti/registra_dadi.gd`) e girati in modo da mostrare il numero deciso dal server.

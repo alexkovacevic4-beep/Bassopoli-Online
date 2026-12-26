@@ -1,0 +1,43 @@
+I SUONI DI BASSOPOLI ONLINE
+
+Metti qui i file audio con il nome giusto e riapri il gioco: non serve altro.
+Vanno bene .ogg, .mp3 e .wav (per esempio "dadi.mp3"). Quelli che mancano semplicemente non si sentono.
+
+SUL TABELLONE
+  dadi         il lancio dei dadi, tutto intero (dura circa 2 secondi)
+  dado         un solo colpo di dado sul tavolo: il gioco lo ripete a ogni rimbalzo
+               (scegli "dadi" oppure "dado"; con tutti e due si sentono insieme)
+  passo        la pedina che tocca una casella, a ogni salto (cortissimo)
+  treno        il treno in corsa: si ripete finché il treno viaggia verso la stazione
+  fischio      il fischio del treno, quando qualcuno finisce su una stazione
+  timbro       il timbro VENDUTO che batte sulla casella
+  cantiere     si costruisce una casetta o un capannone
+  nebbia       qualcuno finisce in nebbia
+
+NELLA PARTITA
+  carta        si pesca una carta Imprevisti o Probabilità
+  incasso      ricevi schei
+  pagamento    paghi
+  turno        tocca a te
+  asta         si apre un'asta
+  offerta      qualcuno rilancia all'asta
+  proposta     qualcuno ti propone uno scambio
+  affare       uno scambio va in porto
+  bancarotta   qualcuno fallisce
+  vittoria     fine della partita
+
+IL RESTO
+  messaggio    una frase pronta ("Ostia!", "Che cul!"...)
+  clic         i pulsanti
+  musica       la musica di sottofondo, si ripete sempre
+
+PIÙ VERSIONI DELLO STESSO SUONO
+Aggiungi un numero: passo.wav, passo-2.wav, passo-3.wav. Il gioco ne sceglie una a caso ogni volta.
+Con musica.mp3, musica-2.mp3 e così via i brani si alternano.
+
+VOLUME
+Quando c'è almeno un file, nel menu compaiono i tasti "Suoni" e "Musica".
+Quanto è forte ogni singolo suono si cambia in cima a suoni.gd, nella tabella VOLUMI.
+
+Se un nome è sbagliato o il file non si apre, il gioco lo dice all'avvio.
+Per farli sentire anche agli amici bisogna rifare lo zip: ognuno usa i file che ha sul suo PC.

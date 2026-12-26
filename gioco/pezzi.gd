@@ -110,7 +110,7 @@ static func pedina(tipo: String, colore: Color) -> Node3D:
 static func bicchiere() -> Node3D:
 	var v := [[0.0001, 0.0], [0.125, 0.0], [0.13, 0.008], [0.06, 0.02], [0.014, 0.045], [0.012, 0.19], [0.03, 0.215], [0.10, 0.25], [0.155, 0.32], [0.172, 0.41], [0.165, 0.50], [0.15, 0.56], [0.146, 0.56], [0.160, 0.50], [0.166, 0.41], [0.149, 0.325], [0.096, 0.258], [0.0001, 0.225]].map(func(p): return Vector2(p[0], p[1]))
 	var l := [[0.0001, 0.228], [0.093, 0.26], [0.146, 0.327], [0.162, 0.41], [0.158, 0.475], [0.0001, 0.475]].map(func(p): return Vector2(p[0], p[1]))
-	var g := [pezzo(F.tornio(v, 56), mat("vetro")), pezzo(F.tornio(l, 56), mat("bevanda", Color("#ff5a0a"))), asta(Vector3(0.03, 0.27, -0.04), Vector3(-0.12, 0.74, -0.08), 0.009, mat("smalto", K)),
+	var g := [pezzo(F.tornio(v, 56), mat("vetro")), pezzo(F.tornio(l, 56), mat("bevanda", Color("#e00d1a"))), asta(Vector3(0.03, 0.27, -0.04), Vector3(-0.12, 0.74, -0.08), 0.009, mat("smalto", K)),
 		pezzo(F.disco(0.095, 0.018, 0.005), mat("smalto", Color("#f08a1d")), Vector3(0.15, 0.55, 0), Vector3(PI / 2, 0, 0.3)), pezzo(F.disco(0.08, 0.021, 0.004), mat("carta", Color("#ffc163")), Vector3(0.15, 0.55, 0), Vector3(PI / 2, 0, 0.3))]
 	for q in [[-0.05, 0.47, 0.05, 0.4], [0.055, 0.465, 0.045, 1.1], [0.0, 0.455, -0.07, 2.0]]: g.append(pezzo(F.scatola(Vector3.ONE * 0.075, 0.014), mat("ghiaccio"), Vector3(q[0], q[1], q[2]), Vector3(0.4, q[3], 0.2)))
 	return gruppo(g)

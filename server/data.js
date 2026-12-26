@@ -140,7 +140,7 @@ const probabilita = [
 const pedine = [
   { id: 'birra', nome: 'Birra in lattina', colore: '#1e9e46' },
   { id: 'vino', nome: 'Bottiglia di vino', colore: '#8a1c5a' },
-  { id: 'spritz', nome: 'Spritz', colore: '#ff6a13' },
+  { id: 'spritz', nome: 'Spritz', colore: '#e0141e' },
   { id: 'disaronno', nome: 'Disaronno', colore: '#d99a00' },
   { id: 'vodka', nome: 'Vodka alla fragola', colore: '#ff4d8d' },
   { id: 'jack', nome: 'Jack Daniel\'s', colore: '#2b2f36' }

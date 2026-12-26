@@ -176,10 +176,11 @@ func _riempi_tendina() -> void:
 	var s: Dictionary = m.partita
 	var q: Button = main._tasto_qualita()
 	var f: Button = main._tasto_schermo()
-	for b in [q, f]: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
+	var volumi: Array = main._tasti_volume()
+	for b in [q, f] + volumi: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
 		_voce("Copia il codice" if main._online() else "Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
-		q, f, _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
+		q, f] + volumi + [_voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
 	for r in s.registro.slice(-5):
 		var l := Stile.entro(Stile.testo(r.testo, 16, Stile.K, null, true), 310); figli.append(l)
 	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()
@@ -221,17 +222,20 @@ func _persone() -> void:
 
 func reazione(id: String, t: String) -> void:
 	if not cartelle.has(id): return
+	Suoni.suona("messaggio")
 	_vola(cartelle[id], t, Stile.K, Stile.GIALLO, 2.4)
 
-## Com'è andata a finire con gli scambi.
+## Com'è andata a finire con gli scambi, e i suoni di quello che è successo.
 func _racconta(eventi: Array) -> void:
 	for e in eventi:
+		if e.tipo in ["asta", "offerta", "affare", "bancarotta", "vittoria"] or e.tipo == "proposta" and e.a == m.tu: Suoni.suona(e.tipo)
 		if e.tipo == "rifiuto" and e.a == m.tu: main.avviso("%s ha rifiutato il tuo scambio." % _g(e.chi).nome)
 		if e.tipo == "affare":
 			for r in m.partita.registro.slice(-4): if r.testo.begins_with("Affare fatto"): main.avviso(r.testo)
 func _voli(eventi: Array) -> void:
 	var somme := {}
 	for e in eventi: if e.tipo == "soldi": somme[e.chi] = somme.get(e.chi, 0) + e.quanto
+	if somme.get(m.tu, 0) != 0: Suoni.suona("incasso" if somme[m.tu] > 0 else "pagamento")
 	for id in somme: if somme[id] != 0 and cartelle.has(id): _vola(cartelle[id], ("+" if somme[id] > 0 else "") + Stile.schei(somme[id]), Color.WHITE, Stile.VERDE if somme[id] > 0 else Stile.ROSSO, 1.8)
 func _vola(da: Control, t: String, colore: Color, sfondo: Color, dura: float) -> void:
 	await get_tree().process_frame # le cartelle appena create non hanno ancora una posizione
@@ -245,6 +249,7 @@ func _avvisa() -> void:
 	var adesso := ""
 	if m.puoi is Dictionary and m.puoi.tocca: adesso = "asta%d" % s.asta.id if s.asta != null else "debito" if s.fase == "debito" else "turno%d" % s.contaTurni
 	if adesso and adesso != toccava and not get_window().has_focus(): get_window().request_attention()
+	if adesso.begins_with("turno") and adesso != toccava: Suoni.suona("turno")
 	toccava = adesso
 
 # ---------- le azioni del momento ----------
@@ -408,6 +413,7 @@ func _carta() -> void:
 func _vesti_carta(p: PanelContainer, colore: Color) -> void: p.add_theme_stylebox_override("panel", Stile.riquadro(colore, 0, Stile.K, 13, 30, 26))
 ## La carta arriva coperta dal mazzo e si gira.
 func _gira(colore: Color, mazzo: String, nome: String) -> void:
+	Suoni.suona("carta")
 	if dorso: dorso.queue_free()
 	carta.scale = Vector2(0.001, 1)
 	var mia := PanelContainer.new(); dorso = mia; mia.mouse_filter = MOUSE_FILTER_IGNORE; mia.modulate.a = 0; _vesti_carta(mia, colore)

@@ -1,5 +1,5 @@
 {
- "impronta": "da9a059ffb0c",
+ "impronta": "b5bca83ab075",
  "regole": {
   "soldiIniziali": 1500,
   "stipendioVia": 200,
@@ -792,7 +792,7 @@
   {
    "id": "spritz",
    "nome": "Spritz",
-   "colore": "#ff6a13"
+   "colore": "#e0141e"
   },
   {
    "id": "disaronno",
