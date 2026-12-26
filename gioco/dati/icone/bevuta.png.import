@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv31mwyv7mbq8"
-path="res://.godot/imported/pesce.png-1639dda3a4e3fdba9388395c22dde81c.ctex"
+uid="uid://dd6shp7utbxcb"
+path="res://.godot/imported/bevuta.png-759eb23fb34199aad5f7ba97a2fb7fa2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://dati/icone/pesce.png"
-dest_files=["res://.godot/imported/pesce.png-1639dda3a4e3fdba9388395c22dde81c.ctex"]
+source_file="res://dati/icone/bevuta.png"
+dest_files=["res://.godot/imported/bevuta.png-759eb23fb34199aad5f7ba97a2fb7fa2.ctex"]
 
 [params]
 

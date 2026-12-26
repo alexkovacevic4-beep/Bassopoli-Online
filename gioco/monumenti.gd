@@ -81,17 +81,19 @@ static func _di(c: Dictionary) -> Array:
 			for k in 5: g.append(_c(0.01, 0.2, -0.24 + k * 0.06, 0.13, 0.182, _ferro()))
 			return g
 		"tassa":
-			if c.nome.contains("SUV"):
-				g = [_b(0.8, 0.17, 0.36, 0, 0.09, 0, _smalto("#e4131f")), _b(0.5, 0.16, 0.32, -0.06, 0.25, 0, _smalto("#e4131f")), _b(0.44, 0.1, 0.33, -0.06, 0.28, 0, P.mat("smalto", Color("#1b2b3a"))), _b(0.04, 0.1, 0.335, -0.06, 0.28, 0, _smalto("#e4131f")), _b(0.03, 0.05, 0.08, 0.395, 0.16, 0.11, _luce()), _b(0.03, 0.05, 0.08, 0.395, 0.16, -0.11, _luce()), _b(0.42, 0.018, 0.02, -0.06, 0.42, 0.12, _ferro()), _b(0.42, 0.018, 0.02, -0.06, 0.42, -0.12, _ferro())]
-				for x in [-0.25, 0.25]: for z in [-0.17, 0.17]: g.append(P.ruota(0.095, 0.07, Vector3(x, 0.095, z)))
+			if c.nome.contains("Siapulle"): # la trattoria, con il conto gigante davanti
+				g = _sede(0.74, 0.28, 0.3, _crema()) + _finestre(2, 0.44, 0.13, 0.035)
+				for k in 8: g.append(_b(0.085, 0.02, 0.13, -0.3 + k * 0.0855, 0.235, 0.09, _smalto("#e4131f") if k % 2 else P.mat("carta", P.CARTA)))
+				g += [_b(0.27, 0.46, 0.016, 0.24, 0.0, 0.2, P.mat("carta", P.CARTA)), _b(0.18, 0.045, 0.006, 0.24, 0.38, 0.211, _smalto("#e4131f")), _b(0.18, 0.04, 0.006, 0.24, 0.05, 0.211, _smalto("#0f2742"))]
+				for k in 4: g.append(_b(0.18 if k % 2 else 0.13, 0.018, 0.006, 0.24 if k % 2 else 0.215, 0.32 - k * 0.055, 0.211, _smalto("#5b6b7a")))
 				return g
-			# il casone da pesca con la rete a bilancia, su palafitte
-			for x in [-0.2, 0.2]: for z in [-0.12, 0.16]: g.append(_b(0.035, 0.34, 0.035, x, -0.18, z, _buio()))
-			g += [_b(0.56, 0.03, 0.5, 0, 0.14, 0.04, _legno()), _b(0.36, 0.22, 0.26, -0.04, 0.17, -0.04, _smalto("#3f86c6")), _tetto(0.42, 0.1, 0.34, -0.04, 0.4, -0.04, _tegole()), _b(0.08, 0.15, 0.02, -0.1, 0.17, 0.095, _buio()), _b(0.07, 0.07, 0.02, 0.04, 0.25, 0.095, _luce()), _b(0.1, 0.03, 0.4, 0.0, 0.14, -0.38, _legno())]
-			var cima := Vector3(0.1, 0.62, 0.62)
-			for x in [-0.16, 0.2]: g.append(P.asta(Vector3(x, 0.17, 0.26), cima, 0.011, _legno()))
-			for q in [[-0.24, 0.38], [0.44, 0.38], [0.44, 0.92], [-0.24, 0.92]]: g.append(P.asta(cima, Vector3(q[0], 0.2, q[1]), 0.007, _legno()))
-			for k in 6: var t := k / 5.0; g.append(P.asta(Vector3(-0.24 + 0.68 * t, 0.2 - sin(t * PI) * 0.03, 0.38), Vector3(-0.24 + 0.68 * t, 0.2 - sin(t * PI) * 0.03, 0.92), 0.0035, _ferro())); g.append(P.asta(Vector3(-0.24, 0.2 - sin(t * PI) * 0.03, 0.38 + 0.54 * t), Vector3(0.44, 0.2 - sin(t * PI) * 0.03, 0.38 + 0.54 * t), 0.0035, _ferro()))
+			# il chiosco sull'argine, su palafitte, con il boccale gigante
+			for x in [-0.2, 0.2]: for z in [-0.12, 0.2]: g.append(_b(0.035, 0.34, 0.035, x, -0.18, z, _buio()))
+			g += [_b(0.62, 0.03, 0.58, 0, 0.14, 0.08, _legno()), _b(0.4, 0.22, 0.26, -0.06, 0.17, -0.04, _smalto("#3f86c6")), _tetto(0.46, 0.1, 0.34, -0.06, 0.4, -0.04, _tegole()), _b(0.26, 0.1, 0.02, -0.08, 0.24, 0.095, _luce()), _b(0.32, 0.025, 0.08, -0.08, 0.225, 0.12, _legno()), _b(0.1, 0.03, 0.4, 0.0, 0.14, -0.38, _legno())]
+			var birra := P.mat("smalto", Color("#ffb01f"))
+			g += [_c(0.105, 0.24, 0.17, 0.17, 0.23, birra), _c(0.115, 0.03, 0.17, 0.165, 0.23, _smalto("#e08a12")), _c(0.118, 0.05, 0.17, 0.4, 0.23, P.mat("carta", P.CARTA))]
+			for k in 6: g.append(P.pezzo(P.palla(0.052), P.mat("carta", P.CARTA), Vector3(0.17 + cos(k * PI / 3) * 0.07, 0.455, 0.23 + sin(k * PI / 3) * 0.07)))
+			for q in [[0.32, 0.36, 0.09, 0.03], [0.32, 0.22, 0.09, 0.03], [0.36, 0.22, 0.03, 0.17]]: g.append(_b(q[2], q[3], 0.04, q[0], q[1], 0.23, birra)) # il manico
 			return g
 	match c.nome:
 		"Masi": # la barca sull'Adige

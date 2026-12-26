@@ -1,5 +1,5 @@
 {
- "impronta": "255254146d56",
+ "impronta": "da9a059ffb0c",
  "regole": {
   "soldiIniziali": 1500,
   "stipendioVia": 200,
@@ -116,8 +116,8 @@
   },
   {
    "tipo": "tassa",
-   "nome": "Rata del SUV",
-   "sigla": "SUV",
+   "nome": "Conto delle Siapulle",
+   "sigla": "CONTO",
    "importo": 200
   },
   {
@@ -582,8 +582,8 @@
   },
   {
    "tipo": "tassa",
-   "nome": "Conto della cena di pesce",
-   "sigla": "PESCE",
+   "nome": "Offri da bere",
+   "sigla": "BERE",
    "importo": 100
   },
   {

@@ -7,8 +7,8 @@ const icone = {
   stazione: '<path d="M6 4h12q2 0 2 2v9q0 3-3 3H7q-3 0-3-3V6q0-2 2-2zM7 7v4h4V7zm6 0v4h4V7zM8 13.500a1.300 1.300 0 100 .1zm8 0a1.300 1.300 0 100 .1zM7 18.500h2L7 22H4.500zm8 0h2l2.500 3.500H17z" fill-rule="evenodd"/>',
   luce: '<path d="M12 2a7 7 0 00-4 12.700V17h8v-2.300A7 7 0 0012 2zM8.500 18.500h7V20h-7zM10 21h4v1.500h-4z"/>',
   acqua: '<path d="M12 2q7 9 7 13a7 7 0 01-14 0Q5 11 12 2zM8.500 15a3.500 3.500 0 003.500 3.500V17a2 2 0 01-2-2z" fill-rule="evenodd"/>',
-  suv: '<path d="M4 12l2.500-6h11L20 12l1.500 1v6H19v2h-3v-2H8v2H5v-2H2.500v-6zM7.800 7.500L6.200 12h11.600l-1.600-4.500zM5 14.500v2h3v-2zm11 0v2h3v-2z" fill-rule="evenodd"/>',
-  pesce: '<path d="M2 12q5-7 12-5 3 1 4.500 3.500L22 7v10l-3.500-3.500Q17 16 14 17 7 19 2 12zm4.500-1.200a1.200 1.200 0 100 .1z" fill-rule="evenodd"/>',
+  conto: '<path d="M5 2h14v20l-2.300-2-2.400 2L12 20l-2.300 2-2.400-2L5 22zM8 6v1.800h8V6zm0 4v1.800h8V10zm0 4v1.800h5V14z" fill-rule="evenodd"/>',
+  bevuta: '<path d="M4 8.200h12v1.600h2.300q3.200 0 3.200 3.200v2.300q0 3.200-3.200 3.200H16V22H4zM16 12v4.300h2q1.300 0 1.300-1.300v-1.700Q19.300 12 18 12zM6.300 11v8h1.500v-8zm2.950 0v8h1.500v-8zm2.950 0v8h1.500v-8z" fill-rule="evenodd"/><path d="M3.300 7.200Q1.800 3.400 5.500 3.200 7 .9 10 2 13 .9 14.500 3.200 18.200 3.400 16.700 7.200z"/>',
   imprevisti: '<path d="M9.500 2h5l-1 13h-3zM12 17a2.400 2.400 0 100 4.800 2.400 2.400 0 000-4.800z"/>',
   probabilita: '<path d="M12 2l2.200 6.300L21 6l-3.300 6L21 18l-6.800-2.300L12 22l-2.200-6.300L3 18l3.300-6L3 6l6.800 2.300z"/>',
   via: '<path d="M3 9h10V4l9 8-9 8v-5H3z"/>',
@@ -67,7 +67,7 @@ function riquadro(i) {
 }
 function iconaCasella(c) {
   if (c.tipo === 'societa') return /acqua/i.test(c.nome) ? 'acqua' : 'luce';
-  if (c.tipo === 'tassa') return /pesce/i.test(c.nome) ? 'pesce' : 'suv';
+  if (c.tipo === 'tassa') return /bere/i.test(c.nome) ? 'bevuta' : 'conto';
   return { stazione: 'stazione', imprevisti: 'imprevisti', probabilita: 'probabilita', via: 'via', prigione: 'nebbia', parcheggio: 'bar', vaiInNebbia: 'caigo' }[c.tipo];
 }
 
@@ -204,7 +204,7 @@ function etichette() {
 
 async function tutto() {
   await Promise.all(['400 40px Stretto', '400 40px Nero'].map(f => document.fonts.load(f)));
-  const colori = { imprevisti: ARANCIO, probabilita: AZZURRO, via: ROSSO, suv: ROSSO, pesce: ROSSO, caigo: ROSSO, acqua: '#0b8fe0', luce: '#f2b200' }, icone2 = {}, file = {};
+  const colori = { imprevisti: ARANCIO, probabilita: AZZURRO, via: ROSSO, conto: ROSSO, bevuta: ROSSO, caigo: ROSSO, acqua: '#0b8fe0', luce: '#f2b200' }, icone2 = {}, file = {};
   for (const n of Object.keys(icone)) { icone2[n] = await icona(n, colori[n] || K); const b = await icona(n, '#fff', 192); file[`icone/${n}.png`] = tela(192, 192, 1, x => x.drawImage(b, 0, 0, 192, 192)); }
   const mappa = await immagine(disegnoMappa(), 9 * P * 2);
   file['carta.png'] = tela(12 * P, 12 * P, 2, x => { x.fillStyle = K; x.fillRect(0, 0, 12 * P, 12 * P); centro(x, mappa); DATI.caselle.forEach((c, i) => casella(x, c, i, icone2[iconaCasella(c)])); });

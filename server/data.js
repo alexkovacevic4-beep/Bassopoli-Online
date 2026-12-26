@@ -43,7 +43,7 @@ const caselle = [
   { tipo: 'paese', nome: 'Masi', sigla: 'MAS', gruppo: 'marrone', prezzo: 60, affitti: [4, 20, 60, 160, 280, 420], mappa: [45.117, 11.492, 'destra'] },
   { tipo: 'probabilita', nome: 'Probabilità', sigla: 'P' },
   { tipo: 'paese', nome: 'Castelbaldo', sigla: 'CBL', gruppo: 'marrone', prezzo: 60, affitti: [5, 25, 70, 190, 330, 480], mappa: [45.127, 11.456, 'sopra'] },
-  { tipo: 'tassa', nome: 'Rata del SUV', sigla: 'SUV', importo: 200 },
+  { tipo: 'tassa', nome: 'Conto delle Siapulle', sigla: 'CONTO', importo: 200 },
   { tipo: 'stazione', nome: 'Stazione di Montagnana', sigla: 'ST.M', prezzo: 200 },
   { tipo: 'paese', nome: 'Merlara', sigla: 'MER', gruppo: 'azzurro', prezzo: 100, affitti: [7, 35, 95, 270, 400, 550], mappa: [45.165, 11.441, 'sinistra'] },
   { tipo: 'imprevisti', nome: 'Imprevisti', sigla: '!' },
@@ -80,7 +80,7 @@ const caselle = [
   { tipo: 'stazione', nome: 'Stazione di Stanghella', sigla: 'ST.S', prezzo: 200 },
   { tipo: 'imprevisti', nome: 'Imprevisti', sigla: '!' },
   { tipo: 'paese', nome: 'Baone', sigla: 'BAO', gruppo: 'blu', prezzo: 350, affitti: [36, 180, 500, 1100, 1300, 1500], mappa: [45.246, 11.687, 'sinistra'] },
-  { tipo: 'tassa', nome: 'Conto della cena di pesce', sigla: 'PESCE', importo: 100 },
+  { tipo: 'tassa', nome: 'Offri da bere', sigla: 'BERE', importo: 100 },
   { tipo: 'paese', nome: 'Arquà Petrarca', sigla: 'ARQ', gruppo: 'blu', prezzo: 400, affitti: [50, 210, 600, 1400, 1700, 2000], mappa: [45.266, 11.718, 'sinistra'] }
 ];
 
