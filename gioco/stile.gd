@@ -32,11 +32,12 @@ static func _liscio(sfondo: Color, margine := 8) -> StyleBoxFlat:
 	var s := riquadro(sfondo, 0, K, margine, 0, 10); s.content_margin_left = margine + 3; s.content_margin_right = margine + 3
 	return s
 
+## I nostri caratteri hanno solo maiuscole, numeri e i segni che servono: per il resto c'è Barlow.
+static func _carattere(nome: String, riserva: String) -> Font:
+	var f: FontFile = load("res://caratteri/bassopoli-%s.ttf" % nome); f.fallbacks = [load("res://caratteri/barlow-latin-%s-normal.woff2" % riserva)]; return f
+
 static func tema() -> Theme:
-	titoli = load("res://caratteri/barlow-latin-700-normal.woff2")
-	testi = load("res://caratteri/barlow-latin-500-normal.woff2")
-	stretti = load("res://caratteri/barlow-condensed-latin-600-normal.woff2")
-	insegna = load("res://caratteri/bowlby-one-latin-400-normal.woff2")
+	titoli = _carattere("nero", "700"); testi = _carattere("medio", "500"); stretti = _carattere("stretto", "500"); insegna = titoli
 	var t := Theme.new()
 	t.default_font = testi; t.default_font_size = 18
 	t.set_color("font_color", "Label", K)

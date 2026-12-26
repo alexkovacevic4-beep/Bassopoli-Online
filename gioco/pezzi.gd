@@ -58,55 +58,51 @@ static func asta(a: Vector3, b: Vector3, r: float, m: Material) -> MeshInstance3
 static func ruota(r: float, largo: float, p: Vector3) -> Node3D:
 	return gruppo([pezzo(F.disco(r, largo, r * 0.28), mat("gomma", Color("#17191b")), p, Vector3(PI / 2, 0, 0)), pezzo(F.disco(r * 0.55, largo + 0.012, 0.008), mat("metallo", Color("#d5d9da")), p, Vector3(PI / 2, 0, 0))])
 
-static func _corpo(tipo: String, c: Color) -> Array:
-	var s := mat("smalto", c)
-	var cromo := mat("metallo", Color("#d5d9da"))
-	var nero := mat("gomma", Color("#17191b"))
-	var vetro := mat("smalto", Color("#1d2c34"))
+## Il materiale di un'etichetta stampata.
+static func stampata(nome: String) -> StandardMaterial3D:
+	var chiave := "stampa" + nome
+	if not _mat.has(chiave):
+		var i: Image = load("res://dati/etichette/%s.png" % nome).get_image()
+		if i.is_compressed(): i.decompress()
+		i.generate_mipmaps()
+		var m := StandardMaterial3D.new(); m.albedo_texture = ImageTexture.create_from_image(i); m.roughness = 0.5; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_mat[chiave] = m
+	return _mat[chiave]
+static func _giri(punti: Array) -> Array: return punti.map(func(p): return Vector2(p[0], p[1]))
+## La stessa etichetta sui quattro lati di una bottiglia quadrata, o davanti e dietro su una tonda.
+static func _quattro(nome: String, w: float, a: float, y: float, fuori: float) -> Array:
 	var r := []
-	match tipo:
-		"trattore":
-			r = [pezzo(F.scatola(Vector3(0.36, 0.15, 0.17), 0.045), s, Vector3(0.1, 0.25, 0)), pezzo(F.scatola(Vector3(0.22, 0.1, 0.26), 0.03), s, Vector3(-0.13, 0.22, 0)),
-				pezzo(F.scatola(Vector3(0.16, 0.2, 0.19), 0.02), vetro, Vector3(-0.12, 0.38, 0)), pezzo(F.scatola(Vector3(0.24, 0.035, 0.26), 0.016), s, Vector3(-0.12, 0.5, 0)),
-				asta(Vector3(0.16, 0.3, 0.05), Vector3(0.16, 0.52, 0.05), 0.014, cromo), pezzo(F.scatola(Vector3(0.02, 0.09, 0.12), 0.008), cromo, Vector3(0.28, 0.25, 0))]
-			for z in [-1.0, 1.0]:
-				r.append(ruota(0.17, 0.09, Vector3(-0.13, 0.17, z * 0.17))); r.append(ruota(0.095, 0.07, Vector3(0.2, 0.095, z * 0.13)))
-				r.append(pezzo(palla(0.02), mat("luce", Color("#ffe2a0")), Vector3(0.285, 0.29, z * 0.05)))
-				for x in [-0.2, -0.04]: r.append(asta(Vector3(x, 0.28, z * 0.095), Vector3(x, 0.49, z * 0.095), 0.011, s))
-		"panda":
-			r = [pezzo(F.scatola(Vector3(0.62, 0.16, 0.3), 0.045), s, Vector3(0, 0.19, 0)), pezzo(F.scatola(Vector3(0.4, 0.17, 0.265), 0.04), vetro, Vector3(-0.06, 0.335, 0)), pezzo(F.scatola(Vector3(0.4, 0.03, 0.27), 0.014), s, Vector3(-0.06, 0.428, 0)),
-				pezzo(F.scatola(Vector3(0.03, 0.05, 0.31), 0.012), nero, Vector3(0.31, 0.135, 0)), pezzo(F.scatola(Vector3(0.03, 0.05, 0.31), 0.012), nero, Vector3(-0.31, 0.135, 0)), pezzo(F.disco(0.09, 0.05, 0.02), nero, Vector3(-0.335, 0.25, 0), Vector3(0, 0, PI / 2))]
-			for z in [-1.0, 1.0]:
-				r.append(asta(Vector3(-0.22, 0.465, z * 0.1), Vector3(0.1, 0.465, z * 0.1), 0.01, cromo)); r.append(pezzo(palla(0.024), mat("luce", Color("#ffe2a0")), Vector3(0.3, 0.215, z * 0.1)))
-				for x in [-0.245, -0.06, 0.125]: r.append(asta(Vector3(x, 0.26, z * 0.13), Vector3(x, 0.425, z * 0.13), 0.013, s))
-				for x in [-0.19, 0.2]: r.append(ruota(0.092, 0.06, Vector3(x, 0.092, z * 0.135)))
-		"nutria":
-			var p := mat("pelo", Color("#6e4128"))
-			var p2 := mat("pelo", Color("#8f5b39"))
-			r = [pezzo(palla(0.2), p, Vector3(-0.05, 0.22, 0), Vector3.ZERO, Vector3(1.3, 0.95, 0.95)), pezzo(palla(0.135), p2, Vector3(0.21, 0.31, 0), Vector3.ZERO, Vector3(1.18, 1, 0.95)), pezzo(palla(0.07), p2, Vector3(0.33, 0.285, 0), Vector3.ZERO, Vector3(1, 0.8, 1)),
-				pezzo(palla(0.026), mat("smalto", Color("#1a1210")), Vector3(0.395, 0.31, 0)), pezzo(F.scatola(Vector3(0.022, 0.07, 0.06), 0.008), mat("smalto", Color("#ff8c1a")), Vector3(0.375, 0.225, 0)), asta(Vector3(-0.27, 0.14, 0), Vector3(-0.46, 0.05, 0.1), 0.024, mat("pelo", Color("#4b2c1b")))]
-			for z in [-1.0, 1.0]:
-				r.append(pezzo(palla(0.042), p, Vector3(0.15, 0.435, z * 0.085))); r.append(pezzo(palla(0.022), mat("smalto", Color("#0b0b0c")), Vector3(0.31, 0.365, z * 0.075)))
-				for x in [0.1, -0.16]: r.append(pezzo(F.scatola(Vector3(0.13, 0.05, 0.08), 0.022), mat("pelo", Color("#4b2c1b")), Vector3(x, 0.03, z * 0.12)))
-		"bici":
-			for x in [-0.22, 0.22]:
-				var t := TorusMesh.new(); t.inner_radius = 0.142; t.outer_radius = 0.176; t.rings = 40; t.ring_segments = 12
-				r.append(pezzo(t, nero, Vector3(x, 0.176, 0), Vector3(PI / 2, 0, 0)))
-				for k in 6: r.append(asta(Vector3(x, 0.176, 0), Vector3(x + cos(k * PI / 3) * 0.15, 0.176 + sin(k * PI / 3) * 0.15, 0), 0.0035, cromo))
-			for q in [[-0.22, 0.176, -0.02, 0.17], [-0.02, 0.17, -0.1, 0.42], [-0.02, 0.17, 0.17, 0.38], [-0.22, 0.176, -0.08, 0.36], [-0.09, 0.38, 0.16, 0.41], [0.22, 0.176, 0.15, 0.5]]: r.append(asta(Vector3(q[0], q[1], 0), Vector3(q[2], q[3], 0), 0.015, s))
-			r.append(asta(Vector3(0.13, 0.5, -0.12), Vector3(0.13, 0.5, 0.12), 0.013, cromo)); r.append(pezzo(F.scatola(Vector3(0.16, 0.035, 0.085), 0.016), nero, Vector3(-0.11, 0.44, 0))); r.append(pezzo(F.scatola(Vector3(0.15, 0.12, 0.2), 0.014), mat("legno", Color("#b98343")), Vector3(0.28, 0.45, 0)))
-		"zanzara":
-			r = [pezzo(palla(0.09), s, Vector3(0.05, 0.4, 0), Vector3.ZERO, Vector3(1.1, 1, 0.9)), pezzo(palla(0.075), s, Vector3(-0.16, 0.33, 0), Vector3(0, 0, 0.35), Vector3(2.6, 0.9, 0.9)), pezzo(palla(0.065), mat("smalto", Color("#101418")), Vector3(0.18, 0.42, 0)), asta(Vector3(0.22, 0.4, 0), Vector3(0.42, 0.18, 0), 0.007, cromo)]
-			for z in [-1.0, 1.0]:
-				r.append(pezzo(palla(0.17), mat("ghiaccio"), Vector3(-0.08, 0.5, z * 0.13), Vector3(z * -0.5, z * 0.7, 0), Vector3(1.35, 0.05, 0.5)))
-				for q in [[0.12, 0.2], [0.0, 0.02], [-0.08, -0.2]]:
-					var g := Vector3((q[0] + q[1]) / 2, 0.45, z * 0.18)
-					r.append(asta(Vector3(q[0], 0.38, z * 0.05), g, 0.008, nero)); r.append(asta(g, Vector3(q[1], 0, z * 0.24), 0.008, nero))
-		"spritz": r = [bicchiere()]
+	for k in 4:
+		var q := QuadMesh.new(); q.size = Vector2(w, a)
+		var g := k * PI / 2
+		r.append(pezzo(q, stampata(nome), Vector3(sin(g) * fuori, y, cos(g) * fuori), Vector3(0, g, 0)))
 	return r
+static func _due(nome: String, r: float, y0: float, y1: float, giro: float) -> Array: return [0.0, PI].map(func(g): return pezzo(F.etichetta(r, y0, y1, giro, 24), stampata(nome), Vector3.ZERO, Vector3(0, g, 0)))
+
+static func _corpo(tipo: String) -> Array:
+	var cromo := mat("metallo", Color("#d5d9da"))
+	var oro := mat("metallo", Color("#e9b949"))
+	match tipo:
+		"birra":
+			return [pezzo(F.tornio(_giri([[0.0001, 0.0], [0.125, 0.0], [0.14, 0.012], [0.168, 0.05], [0.168, 0.475], [0.14, 0.525], [0.14, 0.54], [0.128, 0.54], [0.124, 0.525], [0.0001, 0.525]]), 48), cromo), pezzo(F.etichetta(0.1695, 0.052, 0.473, TAU, 48), stampata("birra")),
+				pezzo(F.disco(0.03, 0.008, 0.003), cromo, Vector3(0, 0.531, 0)), pezzo(F.scatola(Vector3(0.05, 0.008, 0.1), 0.004), cromo, Vector3(0, 0.537, 0.03)), pezzo(F.disco(0.036, 0.004, 0.001), mat("gomma", Color("#17191b")), Vector3(0, 0.527, -0.065))]
+		"vino":
+			return [pezzo(F.tornio(_giri([[0.0001, 0.0], [0.135, 0.0], [0.147, 0.015], [0.147, 0.40], [0.142, 0.435], [0.12, 0.475], [0.08, 0.51], [0.055, 0.545], [0.049, 0.59], [0.049, 0.73], [0.0001, 0.73]]), 48), mat("smalto", Color("#173a22"))),
+				pezzo(F.tornio(_giri([[0.0505, 0.60], [0.0505, 0.72], [0.058, 0.725], [0.058, 0.75], [0.05, 0.757], [0.0001, 0.757]]), 36), mat("smalto", Color("#a3123f")))] + _due("vino", 0.1485, 0.09, 0.36, 2.2)
+		"disaronno": # la bottiglia quadrata con il tappo grosso
+			return [pezzo(F.scatola(Vector3(0.30, 0.40, 0.30), 0.03), mat("smalto", Color("#b4560c")), Vector3(0, 0.20, 0)), pezzo(F.tornio(_giri([[0.15, 0.0], [0.09, 0.05], [0.06, 0.075], [0.06, 0.1], [0.0001, 0.1]]), 40), mat("smalto", Color("#b4560c")), Vector3(0, 0.392, 0)), pezzo(F.scatola(Vector3(0.17, 0.025, 0.17), 0.008), oro, Vector3(0, 0.505, 0)),
+				pezzo(F.scatola(Vector3(0.185, 0.14, 0.185), 0.016), mat("smalto", Color("#2a1408")), Vector3(0, 0.585, 0))] + _quattro("disaronno", 0.235, 0.235, 0.21, 0.1515)
+		"vodka":
+			return [pezzo(F.tornio(_giri([[0.0001, 0.0], [0.13, 0.0], [0.142, 0.014], [0.142, 0.45], [0.135, 0.48], [0.10, 0.52], [0.058, 0.545], [0.05, 0.57], [0.05, 0.64], [0.0001, 0.64]]), 48), mat("vetro")), pezzo(F.tornio(_giri([[0.0001, 0.02], [0.13, 0.02], [0.13, 0.445], [0.12, 0.475], [0.0001, 0.475]]), 48), mat("bevanda", Color("#ff3d7f"))),
+				pezzo(F.disco(0.062, 0.12, 0.012), mat("smalto", Color("#ff4d8d")), Vector3(0, 0.67, 0)), pezzo(F.disco(0.064, 0.014, 0.004), cromo, Vector3(0, 0.615, 0))] + _due("vodka", 0.1435, 0.10, 0.37, 2.2)
+		"jack": # squadrata, con le spalle e il tappo nero
+			return [pezzo(F.scatola(Vector3(0.285, 0.46, 0.285), 0.04), mat("smalto", Color("#7a3208")), Vector3(0, 0.23, 0)), pezzo(F.tornio(_giri([[0.142, 0.0], [0.12, 0.035], [0.065, 0.075], [0.052, 0.10], [0.052, 0.18], [0.0001, 0.18]]), 40), mat("smalto", Color("#7a3208")), Vector3(0, 0.445, 0)),
+				pezzo(F.disco(0.06, 0.12, 0.008), mat("gomma", Color("#121212")), Vector3(0, 0.665, 0)), pezzo(F.disco(0.062, 0.012, 0.003), mat("smalto", Color.WHITE), Vector3(0, 0.6, 0))] + _quattro("jack", 0.222, 0.296, 0.225, 0.144)
+		"spritz": return [bicchiere()]
+	return []
 
 static func pedina(tipo: String, colore: Color) -> Node3D:
-	var corpo := gruppo(_corpo(tipo, colore))
+	var corpo := gruppo(_corpo(tipo))
 	corpo.position.y = 0.095
 	return gruppo([pezzo(F.disco(0.31, 0.07, 0.02), mat("metallo", Color("#c9a45c")), Vector3(0, 0.035, 0)), pezzo(F.disco(0.27, 0.03, 0.01), mat("smalto", colore), Vector3(0, 0.08, 0)), corpo])
 

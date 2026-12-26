@@ -136,18 +136,20 @@ const probabilita = [
   { testo: 'Hai detto che lo spritz si fa solo in un modo.', effetto: 'Vai in nebbia, senza passare dal VIA.', nebbia: true }
 ];
 
-// Il colore segna le proprietà di chi usa la pedina. I disegni sono in public/disegni.js.
+// Il colore segna le proprietà di chi usa la pedina. I modelli 3D sono in gioco/pezzi.gd.
 const pedine = [
-  { id: 'trattore', nome: 'Trattore', colore: '#1e9e46' },
+  { id: 'birra', nome: 'Birra in lattina', colore: '#1e9e46' },
+  { id: 'vino', nome: 'Bottiglia di vino', colore: '#8a1c5a' },
   { id: 'spritz', nome: 'Spritz', colore: '#ff6a13' },
-  { id: 'nutria', nome: 'Nutria', colore: '#8d5427' },
-  { id: 'bici', nome: 'Bici della nonna', colore: '#e3246f' },
-  { id: 'panda', nome: 'Panda 4x4', colore: '#1479e0' },
-  { id: 'zanzara', nome: 'Zanzara', colore: '#7c3fd9' }
+  { id: 'disaronno', nome: 'Disaronno', colore: '#d99a00' },
+  { id: 'vodka', nome: 'Vodka alla fragola', colore: '#ff4d8d' },
+  { id: 'jack', nome: 'Jack Daniel\'s', colore: '#2b2f36' }
 ];
+// Le partite salvate prima del cambio usano ancora questi nomi.
+const pedineVecchie = { trattore: 'birra', nutria: 'jack', bici: 'vodka', panda: 'vino', zanzara: 'disaronno' };
 
 const nomiBot = ['Bepi', 'Toni', 'Marisa', 'Gigi', 'Nane', 'Rosetta', 'Ciano', 'Wilma'];
 
 const reazioni = ['Ostia!', 'Che cul!', 'Ghe sboro!', 'Paga e tasi'];
 
-module.exports = { regole, gruppi, caselle, carte: { imprevisti, probabilita }, pedine, nomiBot, reazioni };
+module.exports = { regole, gruppi, caselle, carte: { imprevisti, probabilita }, pedine, pedineVecchie, nomiBot, reazioni };

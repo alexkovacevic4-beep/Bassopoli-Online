@@ -5,7 +5,7 @@ signal casella_toccata(i: int)
 signal timbrata(i: int) # il timbro ha appena toccato la carta
 const F := preload("res://forme.gd")
 const P := preload("res://pezzi.gd")
-const PANORAMA := {"mira": Vector3(0, 0, 1.0), "dist": 30.5, "alto": 56.0, "giro": 0.0}
+const PANORAMA := {"mira": Vector3(0, 0, 1.75), "dist": 32.0, "alto": 56.0, "giro": 0.0}
 const LIVELLI := ["alta", "media", "bassa"]
 
 var dati: Dictionary # gioco.json
@@ -116,7 +116,7 @@ func _piano() -> void:
 	var piano := PlaneMesh.new(); piano.size = Vector2(90, 90)
 	var legno := ShaderMaterial.new(); legno.shader = load("res://legno.gdshader")
 	add_child(P.pezzo(piano, legno, Vector3(0, -0.42, 0)))
-	add_child(P.pezzo(F.scatola(Vector3(12.36, 0.41, 12.36), 0.07, 5), P.mat("legno", Color("#c8141c")), Vector3(0, -0.215, 0)))
+	add_child(P.pezzo(F.scatola(Vector3(12.36, 0.41, 12.36), 0.07, 5), P.mat("legno", Color("#141518")), Vector3(0, -0.215, 0)))
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _immagine("carta.png"); m.roughness = 0.62; m.metallic_specular = 0.22
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -250,7 +250,7 @@ func _posto(id: String) -> Dictionary:
 	var b := (k / 2 - (righe - 1) / 2.0) * 0.46
 	var fuori := 0.0 if c.angolo else 0.12 if righe > 1 else 0.24
 	var di_lato: bool = c.fuori[0] != 0
-	return {"p": Vector3(c.x + (b if di_lato else a) + c.fuori[0] * fuori, 0, c.z + (a if di_lato else b) + c.fuori[1] * fuori), "giro": [2.6, 0.9, -0.5, -2.2][int(c.lato)], "scala": 1.12 if n == 1 else 0.86 if n == 2 else 0.76}
+	return {"p": Vector3(c.x + (b if di_lato else a) + c.fuori[0] * fuori, 0, c.z + (a if di_lato else b) + c.fuori[1] * fuori), "giro": [2.9, 0.35, -0.3, -2.8][int(c.lato)], "scala": 1.12 if n == 1 else 0.86 if n == 2 else 0.76}
 func _schiera() -> void:
 	for id in pos:
 		var q := _posto(id)

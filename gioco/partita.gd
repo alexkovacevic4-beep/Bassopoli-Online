@@ -16,11 +16,14 @@ var dorso: Control # la carta pescata, ancora coperta
 var persone := VBoxContainer.new()
 var azioni := PanelContainer.new()
 var lato := PanelContainer.new()
-var registro := PanelContainer.new()
+var ventaglio := Ventaglio.new()
+var banconote := Banconote.new()
 var carta := PanelContainer.new()
 var fine := PanelContainer.new()
-var testata := HBoxContainer.new()
-var reazioni := HBoxContainer.new()
+var testata: Button # il menu ad hamburger
+var tendina := PanelContainer.new()
+var reazioni: Button # le frasi pronte
+var frasi := PanelContainer.new()
 var cartelle := {} # id giocatore -> pannello
 var barra: ProgressBar
 var scadenza := 0.0
@@ -29,12 +32,15 @@ var classifica_chiusa := false
 func _init(principale: Node) -> void:
 	main = principale
 	visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT)
-	for c in [persone, azioni, lato, registro, carta, fine, testata, reazioni]: add_child(c)
+	testata = _tondino("menu", _apri_tendina); reazioni = _tondino("chat", _apri_frasi)
+	for c in [persone, banconote, reazioni, lato, azioni, ventaglio, carta, fine, testata, tendina, frasi]: add_child(c)
+	ventaglio.scelta.connect(func(i): apri(-1 if scheda == i else i))
 	persone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 16); persone.custom_minimum_size.x = 288; persone.add_theme_constant_override("separation", 10); persone.mouse_filter = MOUSE_FILTER_IGNORE
 	testata.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); testata.grow_horizontal = GROW_DIRECTION_BEGIN
 	azioni.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 18); azioni.grow_horizontal = GROW_DIRECTION_BOTH; azioni.grow_vertical = GROW_DIRECTION_BEGIN
-	registro.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, PRESET_MODE_MINSIZE, 16); registro.grow_vertical = GROW_DIRECTION_BEGIN; registro.mouse_filter = MOUSE_FILTER_IGNORE
-	registro.add_theme_stylebox_override("panel", Stile.riquadro(Color(Stile.K, 0.82), 0, Stile.K, 13, 0, 14))
+	tendina.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); tendina.offset_top = 80; tendina.grow_horizontal = GROW_DIRECTION_BEGIN
+	frasi.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); frasi.offset_bottom = -82; frasi.offset_top = -82; frasi.grow_horizontal = GROW_DIRECTION_BEGIN; frasi.grow_vertical = GROW_DIRECTION_BEGIN
+	for p in [tendina, frasi]: p.visible = false; p.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 0, Stile.K, 12, 18, 18))
 	lato.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); lato.offset_top = 80; lato.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); lato.mouse_filter = MOUSE_FILTER_IGNORE; lato.grow_horizontal = GROW_DIRECTION_BEGIN; lato.visible = false
 	reazioni.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); reazioni.grow_horizontal = GROW_DIRECTION_BEGIN; reazioni.grow_vertical = GROW_DIRECTION_BEGIN
 	for p in [carta, fine]: p.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_MINSIZE); p.grow_horizontal = GROW_DIRECTION_BOTH; p.grow_vertical = GROW_DIRECTION_BOTH; p.visible = false
@@ -44,7 +50,8 @@ func _init(principale: Node) -> void:
 func nascondi() -> void:
 	if dorso: dorso.queue_free(); dorso = null
 	visible = false; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
-	for p in [lato, carta, fine]: p.visible = false
+	ventaglio.svuota(); banconote.svuota()
+	for p in [lato, carta, fine, tendina, frasi]: p.visible = false
 	main.tavolo.scarto = 0.0; da_solo = false
 
 # ---------- letture ----------
@@ -101,17 +108,47 @@ func mostra(nuovo: Dictionary) -> void:
 
 func rifai() -> void:
 	if m.is_empty(): return
-	_testata(); _persone(); _azioni(); _registro(); _carta(); _lato(); _reazioni(); _fine()
+	_persone(); _azioni(); _mano(); _carta(); _lato(); _fine()
+	if tendina.visible: _riempi_tendina()
 
-func _testata() -> void:
-	Stile.vuota(testata)
+## Le mie proprietà e i miei schei.
+func _mano() -> void:
 	var s: Dictionary = m.partita
-	var giro := "Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""]
-	var q: Button = main._tasto_qualita(); q.theme_type_variation = "Chiaro"
-	testata.add_child(Stile.pannello(Stile.riga([Stile.testo("  " + giro, 18, Color.WHITE, Stile.titoli), Stile.testo(m.codice, 18, Stile.GIALLO, Stile.titoli),
-		Stile.tasto("Invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco."), "Chiaro"),
-		Stile.tasto("Vista", func(): main.tavolo.vista_libera(); main.tavolo.panoramica(), "Chiaro"), q,
-		Stile.tasto("Esci", main.esci, "Chiaro")], 6), Color(Stile.K, 0.9), 7, 16, 0))
+	var sue := _sue(m.tu)
+	# prima i paesi, un colore accanto all'altro, poi stazioni e bollette
+	sue.sort_custom(func(a, b): var x: int = ["paese", "stazione", "societa"].find(_casella(a).tipo) * 100 + a; var y: int = ["paese", "stazione", "societa"].find(_casella(b).tipo) * 100 + b; return x < y)
+	ventaglio.metti(sue, func(i): return str(s.proprieta[str(i)]) + str(s.affitti.get(str(i))), func(i): return _mini(i, int(Ventaglio.LARGA)))
+	banconote.metti(maxi(0, _g(m.tu).soldi))
+
+func _tondino(nome: String, fai: Callable) -> Button:
+	var b := Button.new(); b.custom_minimum_size = Vector2(56, 56); b.pressed.connect(fai); b.focus_mode = FOCUS_NONE
+	for q in [["normal", Stile.CARTA], ["hover", Stile.GIALLO], ["pressed", Stile.GIALLO]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], 0, Stile.K, 0, 9, 18))
+	var i := Stile.icona(nome, 32); b.add_child(i); i.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_MINSIZE)
+	b.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT if nome == "menu" else PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
+	return b
+func _voce(t: String, fai: Callable, chiude := true) -> Button:
+	var b := Stile.tasto(t, func(): fai.call(); if chiude: tendina.visible = false; frasi.visible = false, "Piano"); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli); return b
+func _apri_tendina() -> void:
+	frasi.visible = false; tendina.visible = not tendina.visible
+	if tendina.visible: _riempi_tendina()
+func _riempi_tendina() -> void:
+	Stile.vuota(tendina)
+	var s: Dictionary = m.partita
+	var q: Button = main._tasto_qualita(); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; q.add_theme_font_override("font", Stile.titoli)
+	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
+		_voce("Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
+		_voce("Rimetti la vista", func(): main.tavolo.vista_libera(); main.tavolo.panoramica()), q, _voce("Esci", main.esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
+	for r in s.registro.slice(-5):
+		var l := Stile.testo(r.testo, 16, Stile.K, null, true); l.custom_minimum_size.x = 310; figli.append(l)
+	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()
+func _apri_frasi() -> void:
+	tendina.visible = false; frasi.visible = not frasi.visible
+	if frasi.get_child_count(): return
+	frasi.add_child(Stile.colonna(range(main.dati.reazioni.size()).map(func(n): return _voce(main.dati.reazioni[n], func(): main.rete.manda({"t": "reazione", "n": n}))), 2)); frasi.reset_size()
+## Un clic fuori chiude il menu e le frasi.
+func _input(e: InputEvent) -> void:
+	if not visible or not (e is InputEventMouseButton) or not e.pressed: return
+	for q in [[tendina, testata], [frasi, reazioni]]: if q[0].visible and not q.any(func(c): return c.get_global_rect().has_point(e.position)): q[0].visible = false
 
 func _persone() -> void:
 	Stile.vuota(persone); cartelle = {}
@@ -140,19 +177,6 @@ func _persone() -> void:
 		c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: di_chi = "" if di_chi == g.id else g.id; scheda = -1; da_solo = false; _lato())
 		persone.add_child(c); cartelle[g.id] = c
 
-func _registro() -> void:
-	Stile.vuota(registro)
-	var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.custom_minimum_size.x = 330
-	for r in m.partita.registro.slice(-4):
-		var l := Stile.testo(r.testo, 16, Color.WHITE, null, true); l.custom_minimum_size.x = 330; c.add_child(l)
-	registro.add_child(c)
-
-func _reazioni() -> void:
-	if reazioni.get_child_count(): return
-	for n in main.dati.reazioni.size():
-		var b := Stile.tasto(main.dati.reazioni[n], func(): main.rete.manda({"t": "reazione", "n": n}), "Piano")
-		for q in [["normal", Stile.CARTA], ["hover", Stile.GIALLO], ["pressed", Stile.GIALLO]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], 0, Stile.K, 11, 6, 20))
-		b.add_theme_font_override("font", Stile.titoli); reazioni.add_child(b)
 func reazione(id: String, t: String) -> void:
 	if not cartelle.has(id): return
 	_vola(cartelle[id], t, Stile.K, Stile.GIALLO, 2.4)
@@ -257,6 +281,7 @@ func _asta(a: Dictionary, q: Dictionary, io: Dictionary) -> void:
 	else: figli.append(_centrato("L'offerta più alta è la tua." if a.leader == m.tu else "Sei fuori: guarda e commenta." if io.fallito else "Ti sei fermato." if a.fermi.has(m.tu) else "Non hai abbastanza schei per rilanciare.", 19))
 	_metti_azioni(figli, minimo > 0)
 func _process(_dt: float) -> void:
+	azioni.position.y = size.y - 18 - ventaglio.alto - azioni.size.y # sopra il ventaglio, e si sposta con lui
 	if barra: barra.value = maxf(0.0, scadenza - Time.get_ticks_msec())
 
 # ---------- carta pescata ----------
@@ -273,7 +298,7 @@ func _carta() -> void:
 	var d: Dictionary = main.dati.carte[c.mazzo][c.id]
 	var colore := Stile.ARANCIO if c.mazzo == "imprevisti" else Stile.AZZURRO
 	var nome := "Imprevisti" if c.mazzo == "imprevisti" else "Probabilità"
-	var battuta := Stile.centrato(d.testo, 25, Stile.K, Stile.titoli, true); battuta.custom_minimum_size.x = 340; battuta.size_flags_vertical = SIZE_EXPAND_FILL; battuta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var battuta := Stile.centrato(d.testo, 28, Stile.K, Stile.titoli, true); battuta.custom_minimum_size.x = 340; battuta.size_flags_vertical = SIZE_EXPAND_FILL; battuta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var effetto := Stile.centrato(d.effetto, 20, Stile.K, Stile.titoli, true); effetto.custom_minimum_size.x = 310
 	var figli := [Stile.tondo(Stile.icona(c.mazzo, 52, colore), 78, Color.WHITE), _centrato(nome, 33, Stile.insegna), battuta, Stile.pannello(effetto, Color.WHITE, 13, 12, 0),
 		_fila([_tasto("Va ben", {"tipo": "leggiCarta"}, "Scuro")]) if c.chi == m.tu else _centrato("Legge " + _g(c.chi).nome, 18)]
@@ -392,6 +417,7 @@ func _elenco(id: String) -> Control:
 func _fine() -> void:
 	var s: Dictionary = m.partita
 	fine.visible = s.fase == "finita" and not classifica_chiusa
+	if s.fase == "finita": azioni.visible = classifica_chiusa
 	if not fine.visible: return
 	Stile.vuota(fine)
 	fine.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 0, Stile.K, 32, 34, 28))

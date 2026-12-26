@@ -14,6 +14,8 @@ const icone = {
   via: '<path d="M3 9h10V4l9 8-9 8v-5H3z"/>',
   nebbia: '<path d="M2 6h13v2H2zm15 0h5v2h-5zM5 11h17v2H5zM2 16h9v2H2zm11 0h8v2h-8z"/>',
   bar: '<path d="M5 3h14q.5 9-6 10.500V19h4v2H7v-2h4v-5.500Q4.500 12 5 3zm2 2q.2 5 5 6.500Q16.800 10 17 5z" fill-rule="evenodd"/>',
+  chat: '<path d="M5 3h14q3 0 3 3v8q0 3-3 3h-6l-5 5v-5H5q-3 0-3-3V6q0-3 3-3zM7 8.500a1.500 1.500 0 100 3 1.500 1.500 0 000-3zm5 0a1.500 1.500 0 100 3 1.500 1.500 0 000-3zm5 0a1.500 1.500 0 100 3 1.500 1.500 0 000-3z" fill-rule="evenodd"/>',
+  menu: '<path d="M4 4.500h16q1.200 0 1.200 1.500T20 7.500H4Q2.800 7.500 2.800 6T4 4.500zm0 6h16q1.200 0 1.200 1.500T20 13.500H4q-1.200 0-1.200-1.500T4 10.500zm0 6h16q1.200 0 1.200 1.500T20 19.500H4q-1.200 0-1.200-1.500T4 16.500z"/>',
   caigo: '<path d="M12 2L1.500 20.500h21zM7 13h10v1.600H7zm-1.500 3.200h13v1.600h-13zM9 9.800h6v1.600H9z" fill-rule="evenodd"/>'
 };
 const MAPPA = 772, puntoMappa = (lat, lon) => [Math.round((lon - 11.35) * 1160 + 60), Math.round((45.43 - lat) * 1650 + 20)];
@@ -29,7 +31,7 @@ const COLLI = [
   ['M494 214Q508 198 526 206T536 236 512 254 492 240 494 214z', '#83c354'], ['M506 222Q516 214 524 220T522 236 508 238 506 222z', '#6ab03e'], ['M448 226Q460 216 472 224T474 250 456 252 448 226z', '#83c354']
 ];
 const STRADE = 'M0 300L130 282 250 300 330 268M60 282L48 410M130 282L112 500M250 300L262 545M330 268L322 545M0 360L112 372 256 384 340 402 480 398M112 470L262 478 400 470 520 474M400 402L396 552M460 398L470 556M600 300L590 540M600 300L772 280M640 292L646 510M700 286L712 498M596 400L772 392M592 460L772 452M0 190L120 200 210 190M60 194L70 285M120 200L140 100M0 120L140 100M600 180L772 160M680 170L700 286M640 60L772 50M0 560L228 640 460 620 772 650';
-const TESTI = '600 {}px Condensato', FORTE = '700 {}px Barlow', INSEGNA = '400 {}px Bowlby';
+const TESTI = '400 {}px Stretto', FORTE = '400 {}px Nero', INSEGNA = FORTE;
 
 function svg(vista, interno) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', vista); s.innerHTML = interno; return s; }
 async function immagine(s, lato) {
@@ -50,7 +52,7 @@ function scrivi(x, testo, cx, cy, larga, alta, max, font = TESTI, riga = 1) {
     for (const p of parole) { const u = righe.at(-1); if (u !== undefined && x.measureText(u + ' ' + p).width <= larga) righe[righe.length - 1] = u + ' ' + p; else righe.push(p); }
     if (corpo > 18 && (righe.length * corpo * riga > alta || righe.some(r => x.measureText(r).width > larga))) continue;
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    const mezzo = x.measureText('H'), alza = font === INSEGNA ? (mezzo.actualBoundingBoxAscent - mezzo.actualBoundingBoxDescent) / 2 : 0; // Bowlby sta alto nella riga
+    const mezzo = x.measureText('H'), alza = (mezzo.actualBoundingBoxAscent - mezzo.actualBoundingBoxDescent) / 2;
     righe.forEach((r, i) => x.fillText(r, cx, alza + cy + (i - (righe.length - 1) / 2) * corpo * riga));
     return;
   }
@@ -97,15 +99,15 @@ function casella(x, c, i, disegno) {
   const [zx, zy, zw, zh] = [[X, Y + f, W, H - f - o], [X + o, Y, W - f - o, H], [X, Y + o, W, H - f - o - (c.gruppo ? 0.12 * P : 0)], [X + f, Y, W - f - o, H]][r.lato];
   const cx = zx + zw / 2;
   if (r.lato === 2) {
-    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.84 : 0.66), zw * 0.94, zh * (disegno ? 0.36 : 0.56), 43);
+    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.84 : 0.66), zw * 0.94, zh * (disegno ? 0.36 : 0.56), 48);
     if (disegno) { const g = carta ? 124 : 84; x.drawImage(disegno, cx - g / 2, zy + zh * (carta ? 0.08 : 0.24), g, g); }
     if (prezzo) scrivi(x, schei, cx, zy + zh * 0.11, zw, 44, 40, FORTE);
   } else if (r.lato === 0) {
-    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.18 : 0.36), zw * 0.94, zh * (disegno ? 0.36 : 0.56), 43);
+    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.18 : 0.36), zw * 0.94, zh * (disegno ? 0.36 : 0.56), 48);
     if (disegno) { const g = carta ? 128 : 88; x.drawImage(disegno, cx - g / 2, zy + zh * 0.38, g, g); }
     if (prezzo) scrivi(x, schei, cx, zy + zh * 0.9, zw, 44, 40, FORTE);
   } else {
-    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.22 : 0.34), zw * 0.89, zh * (disegno ? 0.42 : 0.56), 43);
+    scrivi(x, c.nome, cx, zy + zh * (disegno ? 0.22 : 0.34), zw * 0.89, zh * (disegno ? 0.42 : 0.56), 48);
     if (disegno) { const g = carta ? 104 : 80; x.drawImage(disegno, prezzo ? zx + zw * 0.08 : cx - g / 2, zy + zh * (carta ? 0.4 : 0.5), g, g); }
     if (prezzo) scrivi(x, schei, disegno ? zx + zw * 0.7 : cx, zy + zh * (disegno ? 0.7 : 0.82), zw, 44, 40, FORTE);
   }
@@ -138,7 +140,7 @@ function centro(x, mappa) {
   const [a, b, w, h] = [2.0 * P, 7.33 * P, 5.0 * P, 1.05 * P];
   const lastra = (dx, dy, g, colore) => { x.fillStyle = colore; x.beginPath(); x.roundRect(a + dx - g, b + dy - g, w + 2 * g, h + 2 * g, 34 + g); x.fill(); };
   lastra(0, 12, 8, K); lastra(0, 0, 8, K); lastra(0, 0, 0, '#fff'); lastra(0, 0, -9, ROSSO);
-  x.fillStyle = '#fff'; scrivi(x, 'BASSOPOLI', 4.5 * P, b + h / 2, w * 0.9, h, 150, INSEGNA);
+  x.fillStyle = '#fff'; scrivi(x, 'BASSOPOLI', 4.5 * P, b + h / 2, w * 0.9, h, 190, INSEGNA);
   x.fillStyle = K; scrivi(x, 'Il gioco della Bassa padovana e vicentina', 4.5 * P, 8.68 * P, 5 * P, 60, 46);
   x.restore();
 }
@@ -162,8 +164,46 @@ const impronta = () => tela(640, 256, 2, (x, w, a) => {
   x.globalAlpha = 0.22; for (let i = 0; i < 9; i++) { x.save(); x.translate(caso() * w, caso() * a); x.rotate(caso() * 3); x.scale(3.5, 1); x.beginPath(); x.arc(0, 0, 8 + caso() * 18, 0, 7); x.fill(); x.restore(); }
 });
 
+/** Le banconote: il numero sta anche nell'angolo a sinistra, che resta scoperto quando sono a ventaglio. */
+const TAGLI = { 500: ['#f9b233', '#8a4b00'], 100: ['#f3e2b3', '#7a5a1e'], 50: ['#8fd0f2', '#0d4f7c'], 20: ['#a5dd94', '#1c6430'], 10: ['#ffe45c', '#7d6200'], 5: ['#f9a8c3', '#8f1f4b'], 1: ['#f5f4ef', '#4c5560'] };
+function banconota(taglio, treno) {
+  const [carta, tinta] = TAGLI[taglio];
+  return tela(300, 158, 2, (x, w, a) => {
+    x.beginPath(); x.roundRect(0, 0, w, a, 9); x.clip(); x.fillStyle = carta; x.fillRect(0, 0, w, a);
+    x.save(); x.globalAlpha = 0.16; x.strokeStyle = tinta; x.lineWidth = 1; for (let i = 0; i < 46; i++) { x.beginPath(); x.ellipse(w / 2, a / 2, 20 + i * 5, 12 + i * 3, i * 0.13, 0, 7); x.stroke(); } x.restore();
+    x.strokeStyle = tinta; x.lineWidth = 3; x.beginPath(); x.roundRect(1.5, 1.5, w - 3, a - 3, 8); x.stroke(); x.lineWidth = 2; x.beginPath(); x.roundRect(9, 9, w - 18, a - 18, 5); x.stroke();
+    x.fillStyle = carta; x.beginPath(); x.ellipse(w / 2, a / 2, 66, 48, 0, 0, 7); x.fill(); x.lineWidth = 4; x.stroke(); x.lineWidth = 1.5; x.beginPath(); x.ellipse(w / 2, a / 2, 59, 41, 0, 0, 7); x.stroke();
+    x.fillStyle = tinta; scrivi(x, String(taglio), w / 2, a / 2, 100, 70, 58, FORTE);
+    for (const [cx, cy] of [[46, 32], [w - 46, 32], [46, a - 32], [w - 46, a - 32]]) scrivi(x, String(taglio), cx, cy, 62, 40, 33, FORTE);
+    x.globalAlpha = 0.75; x.drawImage(treno[tinta], 32, a / 2 - 14, 28, 28); x.drawImage(treno[tinta], w - 60, a / 2 - 14, 28, 28); x.globalAlpha = 1;
+    scrivi(x, 'Bassopoli', w / 2, 20, 90, 20, 18, TESTI); scrivi(x, 'Schei', w / 2, a - 19, 90, 20, 18, TESTI);
+  });
+}
+/** Le etichette delle bottiglie-pedina. */
+function etichette() {
+  const e = (w, a, f) => tela(w, a, 2, f), cornice = (x, w, a, c, m = 10, l = 4) => { x.strokeStyle = c; x.lineWidth = l; x.strokeRect(m, m, w - 2 * m, a - 2 * m); };
+  const birra = e(512, 220, (x, w, a) => { // gira tutto intorno alla lattina: il disegno c'è due volte
+    x.fillStyle = '#12924a'; x.fillRect(0, 0, w, a); x.fillStyle = '#0b6b35'; x.fillRect(0, 0, w, 22); x.fillRect(0, a - 22, w, 22); x.fillStyle = '#ffd400'; x.fillRect(0, 22, w, 6); x.fillRect(0, a - 28, w, 6);
+    for (const c of [128, 384]) { x.fillStyle = '#fff'; x.beginPath(); x.ellipse(c, a / 2, 112, 66, 0, 0, 7); x.fill(); x.fillStyle = ROSSO; scrivi(x, 'BIRRA', c, a / 2 - 8, 184, 80, 66, FORTE); x.fillStyle = K; scrivi(x, 'Della Bassa', c, a / 2 + 36, 150, 30, 24, TESTI); }
+  });
+  const vino = e(300, 260, (x, w, a) => { x.fillStyle = '#fff6df'; x.fillRect(0, 0, w, a); cornice(x, w, a, '#b08a3a'); x.fillStyle = '#7d1238';
+    for (const [i, j] of [[0, 0], [1, 0], [2, 0], [0.5, 1], [1.5, 1], [1, 2]]) { x.beginPath(); x.arc(w / 2 - 20 + i * 20, 38 + j * 17, 10.5, 0, 7); x.fill(); }
+    scrivi(x, 'VINO', w / 2, 138, 240, 90, 88, FORTE); x.fillStyle = K; scrivi(x, 'Rosso', w / 2, 194, 200, 40, 38, FORTE); scrivi(x, 'Colli Euganei', w / 2, 228, 230, 30, 28, TESTI); });
+  const disaronno = e(300, 300, (x, w, a) => { x.fillStyle = '#e9b949'; x.fillRect(0, 0, w, a); cornice(x, w, a, '#5c2f00', 10, 6); cornice(x, w, a, '#5c2f00', 21, 2); x.fillStyle = '#4a2300';
+    scrivi(x, 'Disaronno', w / 2, 136, 244, 80, 80, TESTI); scrivi(x, 'Originale', w / 2, 192, 200, 34, 32, FORTE); x.beginPath(); x.arc(w / 2, 66, 24, 0, 7); x.fill(); x.fillStyle = '#e9b949'; scrivi(x, 'D', w / 2, 67, 40, 40, 34, FORTE); x.fillStyle = '#4a2300'; scrivi(x, 'Amaretto', w / 2, 240, 190, 30, 28, TESTI); });
+  const vodka = e(300, 260, (x, w, a) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, a); cornice(x, w, a, '#ff4d8d', 9, 6);
+    x.save(); x.translate(w / 2, 66); x.fillStyle = '#e8173f'; x.beginPath(); x.moveTo(0, 44); x.bezierCurveTo(-48, 10, -42, -26, -16, -26); x.quadraticCurveTo(0, -30, 16, -26); x.bezierCurveTo(42, -26, 48, 10, 0, 44); x.fill();
+    x.fillStyle = '#1e9e46'; for (const g of [-1, -0.45, 0.45, 1]) { x.save(); x.translate(0, -24); x.rotate(g); x.beginPath(); x.ellipse(0, -4, 6, 19, 0, 0, 7); x.fill(); x.restore(); }
+    x.fillStyle = '#ffe45c'; for (const [i, j] of [[-15, -6], [0, -10], [15, -6], [-8, 8], [8, 8], [0, 24]]) { x.beginPath(); x.ellipse(i, j, 2.4, 3.8, 0, 0, 7); x.fill(); } x.restore();
+    x.fillStyle = K; scrivi(x, 'VODKA', w / 2, 156, 250, 80, 82, FORTE); x.fillStyle = '#e0246a'; scrivi(x, 'Alla fragola', w / 2, 216, 240, 40, 42, TESTI); });
+  const jack = e(300, 400, (x, w, a) => { x.fillStyle = '#121212'; x.fillRect(0, 0, w, a); cornice(x, w, a, '#fff', 12, 5); cornice(x, w, a, '#fff', 22, 1.5); x.fillStyle = '#fff';
+    scrivi(x, 'JACK', w / 2, 82, 210, 80, 84, FORTE); scrivi(x, "DANIEL'S", w / 2, 148, 236, 70, 60, FORTE); x.beginPath(); x.ellipse(w / 2, 226, 64, 40, 0, 0, 7); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); scrivi(x, 'N. 7', w / 2, 227, 100, 50, 46, FORTE);
+    scrivi(x, 'Tennessee', w / 2, 302, 220, 50, 48, TESTI); scrivi(x, 'Whiskey', w / 2, 350, 220, 50, 40, FORTE); });
+  return { birra, vino, disaronno, vodka, jack };
+}
+
 async function tutto() {
-  await Promise.all(['600 40px Condensato', '700 40px Barlow', '400 40px Bowlby'].map(f => document.fonts.load(f)));
+  await Promise.all(['400 40px Stretto', '400 40px Nero'].map(f => document.fonts.load(f)));
   const colori = { imprevisti: ARANCIO, probabilita: AZZURRO, via: ROSSO, suv: ROSSO, pesce: ROSSO, caigo: ROSSO, acqua: '#0b8fe0', luce: '#f2b200' }, icone2 = {}, file = {};
   for (const n of Object.keys(icone)) { icone2[n] = await icona(n, colori[n] || K); const b = await icona(n, '#fff', 192); file[`icone/${n}.png`] = tela(192, 192, 1, x => x.drawImage(b, 0, 0, 192, 192)); }
   const mappa = await immagine(disegnoMappa(), 9 * P * 2);
@@ -171,5 +211,8 @@ async function tutto() {
   file['imprevisti.png'] = await dorso('imprevisti', 'Imprevisti', ARANCIO);
   file['probabilita.png'] = await dorso('probabilita', 'Probabilità', AZZURRO);
   file['venduto.png'] = impronta();
+  const treno = {}; for (const [, t] of Object.values(TAGLI)) treno[t] = await icona('stazione', t, 96);
+  for (const t of Object.keys(TAGLI)) file[`soldi/${t}.png`] = banconota(t, treno);
+  for (const [n, d] of Object.entries(etichette())) file[`etichette/${n}.png`] = d;
   return { file, colli: COLLI.map(c => c[1]) };
 }

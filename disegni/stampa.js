@@ -1,5 +1,5 @@
 'use strict';
-/* Ridisegna le immagini stampate del gioco (tabellone, mazzi, timbro, icone) partendo da server/data.js.
+/* Ridisegna le immagini stampate del gioco (tabellone, mazzi, timbro, icone, banconote, etichette) partendo da server/data.js.
  * Da rilanciare quando cambiano nomi, prezzi o colori: node disegni/stampa.js
  * Usa un browser già installato, senza finestra: Brave, Chrome o Edge. */
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
@@ -10,8 +10,8 @@ const browser = ['BraveSoftware/Brave-Browser/Application/brave.exe', 'Google/Ch
 (async () => {
   if (!browser) throw new Error('Non trovo Brave, Chrome o Edge.');
   const cartella = fs.mkdtempSync(path.join(os.tmpdir(), 'bassopoli-'));
-  const font = (nome, file) => `@font-face{font-family:${nome};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(CAR, file)).toString('base64')})}`;
-  fs.writeFileSync(cartella + '/p.html', `<!doctype html><meta charset=utf-8><style>${font('Condensato', 'barlow-condensed-latin-600-normal.woff2')}${font('Barlow', 'barlow-latin-700-normal.woff2')}${font('Bowlby', 'bowlby-one-latin-400-normal.woff2')}</style><script>const DATI=${JSON.stringify(dati)};${fs.readFileSync(__dirname + '/tavole.js', 'utf8')}</script>`);
+  const font = (nome, file) => `@font-face{font-family:${nome};src:url(data:font/ttf;base64,${fs.readFileSync(path.join(CAR, file)).toString('base64')})}`;
+  fs.writeFileSync(cartella + '/p.html', `<!doctype html><meta charset=utf-8><style>${font('Stretto', 'bassopoli-stretto.ttf')}${font('Nero', 'bassopoli-nero.ttf')}</style><script>const DATI=${JSON.stringify(dati)};${fs.readFileSync(__dirname + '/tavole.js', 'utf8')}</script>`);
   const c = spawn(browser, ['--headless=new', '--remote-debugging-port=9341', '--user-data-dir=' + cartella + '/profilo', '--no-first-run', 'file:///' + cartella.replace(/\\/g, '/') + '/p.html'], { stdio: 'ignore' });
   try {
     let t; for (let i = 0; i < 40 && !t; i++) { await dormi(250); try { t = (await (await fetch('http://127.0.0.1:9341/json')).json()).find(x => x.type === 'page' && x.url.includes('p.html')); } catch {} }
@@ -20,7 +20,7 @@ const browser = ['BraveSoftware/Brave-Browser/Application/brave.exe', 'Google/Ch
     const r = await new Promise(ok => { ws.on('message', m => { m = JSON.parse(m); if (m.id === 1) ok(m.result); }); ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'tutto()', awaitPromise: true, returnByValue: true } })); });
     if (!r.result.value) throw new Error(JSON.stringify(r).slice(0, 700));
     const { file, colli } = r.result.value;
-    fs.mkdirSync(DATI + '/icone', { recursive: true });
+    for (const d of ['icone', 'soldi', 'etichette']) fs.mkdirSync(path.join(DATI, d), { recursive: true });
     for (const [n, d] of Object.entries(file)) fs.writeFileSync(path.join(DATI, n), Buffer.from(d.split(',')[1], 'base64'));
     const m = JSON.parse(fs.readFileSync(DATI + '/mappa.json', 'utf8')); m.colli.forEach((q, i) => { q.colore = colli[i]; });
     fs.writeFileSync(DATI + '/mappa.json', JSON.stringify(m));

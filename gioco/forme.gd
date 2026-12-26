@@ -148,3 +148,16 @@ static func cornice(w: float, d: float, largo: float, alto: float) -> ArrayMesh:
 		var b := BoxMesh.new(); b.size = Vector3(q[2], alto, q[3])
 		st.append_from(b, 0, Transform3D(Basis.IDENTITY, Vector3(q[0], alto / 2, q[1])))
 	return st.commit()
+
+## Un pezzo di cilindro con l'immagine distesa sopra: le etichette. `giro` è quanto gira attorno, 0 guarda verso +z.
+static func etichetta(r: float, y0: float, y1: float, giro := TAU, passi := 40) -> ArrayMesh:
+	var st := _inizio()
+	for k in passi:
+		var v := []
+		var n := []
+		var uv := []
+		for q in [[k, y0], [k + 1, y0], [k + 1, y1], [k, y1]]:
+			var a: float = (float(q[0]) / passi - 0.5) * giro
+			n.append(Vector3(sin(a), 0, cos(a))); v.append(Vector3(sin(a) * r, q[1], cos(a) * r)); uv.append(Vector2(float(q[0]) / passi, 1.0 if q[1] == y0 else 0.0))
+		quad(st, v, n, uv)
+	return _fine(st)

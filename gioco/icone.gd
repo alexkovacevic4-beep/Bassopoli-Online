@@ -13,7 +13,7 @@ func scatta(pedine: Array) -> void:
 		var cam := Camera3D.new(); cam.fov = 22; cam.environment = amb
 		var luce := DirectionalLight3D.new(); luce.rotation = Vector3(-0.9, 0.7, 0); luce.light_energy = 1.3
 		v.add_child(P.pedina(p.id, Color(p.colore))); v.add_child(luce); v.add_child(cam)
-		(v.get_child(0) as Node3D).rotation.y = -0.6
+		(v.get_child(0) as Node3D).rotation.y = -0.25
 		add_child(v)
 		cam.look_at_from_position(Vector3(0, 1.05, 2.5), Vector3(0, 0.36, 0))
 		stanze[p.id] = v

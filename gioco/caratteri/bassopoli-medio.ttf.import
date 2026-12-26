@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bgq7rqbslgsgn"
-path="res://.godot/imported/bowlby-one-latin-400-normal.woff2-156b35b53f376d6f5dc97550a621bf5b.fontdata"
+uid="uid://b1mm4otx4syym"
+path="res://.godot/imported/bassopoli-medio.ttf-3a97ab2d167b7ea239a6e9db6699bd38.fontdata"
 
 [deps]
 
-source_file="res://caratteri/bowlby-one-latin-400-normal.woff2"
-dest_files=["res://.godot/imported/bowlby-one-latin-400-normal.woff2-156b35b53f376d6f5dc97550a621bf5b.fontdata"]
+source_file="res://caratteri/bassopoli-medio.ttf"
+dest_files=["res://.godot/imported/bassopoli-medio.ttf-3a97ab2d167b7ea239a6e9db6699bd38.fontdata"]
 
 [params]
 

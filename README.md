@@ -24,9 +24,9 @@ Trascina per girare intorno al tavolo, rotella per avvicinarti, clic su una case
 ## Com'è fatto
 
 - `server/`: `engine.js` ha le regole, `bot.js` i bot, `server.js` stanze, orologio e salvataggi, `data.js` paesi, prezzi e carte. Decide tutto il server, dadi compresi. Prove: `npm test`.
-- `gioco/`: il progetto Godot 4.8. `main.gd` schermate e connessione, `partita.gd` interfaccia di gioco, `contratto.gd` le carte delle proprietà, `stile.gd` colori e pulsanti, `tavolo.gd` il tabellone 3D e le animazioni, `ospite.gd` accende il server.
-- Se cambi `data.js` lancia `npm run dati`, che aggiorna la copia nel gioco. Tabellone, mazzi, icone e timbro sono immagini: si rifanno con `node disegni/stampa.js` (serve Chrome, Edge o Brave) e poi aprendo il progetto in Godot.
+- `gioco/`: il progetto Godot 4.8. `main.gd` schermate e connessione, `partita.gd` interfaccia di gioco, `contratto.gd` le carte delle proprietà, `ventaglio.gd` le proprietà in mano, `banconote.gd` gli schei, `pezzi.gd` pedine e modelli 3D, `stile.gd` colori e pulsanti, `tavolo.gd` il tabellone 3D e le animazioni, `ospite.gd` accende il server.
+- Se cambi `data.js` lancia `npm run dati`, che aggiorna la copia nel gioco. Tabellone, mazzi, icone, timbro, banconote ed etichette sono immagini: si rifanno con `node disegni/stampa.js` (serve Chrome, Edge o Brave) e poi aprendo il progetto in Godot.
 - I lanci dei dadi sono registrati con la fisica vera (`gioco/strumenti/registra_dadi.gd`) e girati in modo da mostrare il numero deciso dal server.
 - `motore/` contiene Godot e non sta nel repository: si scarica da [godotengine.org](https://godotengine.org), versione 4.8, e si mettono lì i due `.exe`.
 
-I caratteri Barlow, Barlow Condensed e Bowlby One sono distribuiti con licenza SIL Open Font (testi in `gioco/caratteri`).
+Il carattere del gioco (`bassopoli-*.ttf`, solo maiuscole) è disegnato da `disegni/carattere.js`. Barlow, usato per i segni che mancano, è distribuito con licenza SIL Open Font (testo in `gioco/caratteri`).

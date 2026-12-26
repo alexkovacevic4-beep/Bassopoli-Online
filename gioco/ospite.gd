@@ -1,7 +1,7 @@
 class_name Ospite
 extends RefCounted
 ## "Ospita partita": accende il server su questo PC. Il server si spegne da solo quando il gioco si chiude, anche se si blocca.
-const PORTA := 3100
+static var PORTA := int(OS.get_environment("BASSOPOLI_PORTA")) if OS.get_environment("BASSOPOLI_PORTA") else 3100 # la variabile serve per le prove
 static var processo := {}
 
 static func _cartella_server() -> String:

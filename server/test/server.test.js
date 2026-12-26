@@ -43,7 +43,7 @@ class Telefono {
   chiudi() { this.ws.terminate(); }
 }
 async function stanza(srv, n) {
-  const pedine = ['trattore', 'spritz', 'nutria', 'bici', 'panda', 'zanzara'], tel = [];
+  const pedine = ['birra', 'spritz', 'jack', 'vodka', 'vino', 'disaronno'], tel = [];
   for (let i = 0; i < n; i++) {
     const t = new Telefono(srv);
     await t.aperto;
@@ -78,14 +78,14 @@ describe('server', { concurrency: true }, () => {
     const tel = await stanza(srv, 3);
     assert.match(tel[0].codice, /^[A-Z]{4}$/);
     const x = new Telefono(srv); await x.aperto;
-    x.manda({ t: 'entra', codice: 'ZZZZ', nome: 'X', pedina: 'panda' }); await x.errore('stanza');
+    x.manda({ t: 'entra', codice: 'ZZZZ', nome: 'X', pedina: 'vino' }); await x.errore('stanza');
     x.manda({ t: 'entra', codice: tel[0].codice, nome: 'X', pedina: 'spritz' }); await x.errore('pedina');
-    x.manda({ t: 'entra', codice: tel[0].codice, nome: 'capo', pedina: 'panda' }); await x.errore('nome');
+    x.manda({ t: 'entra', codice: tel[0].codice, nome: 'capo', pedina: 'vino' }); await x.errore('nome');
     tel[1].manda({ t: 'aggiungiBot' }); await tel[1].errore('capo');
     for (let i = 0; i < 3; i++) tel[0].manda({ t: 'aggiungiBot' });
     await tel[0].finche(() => tel[0].stato.giocatori.length === 6);
     assert.equal(new Set(tel[0].stato.giocatori.map(g => g.pedina)).size, 6);
-    x.manda({ t: 'entra', codice: tel[0].codice, nome: 'X', pedina: 'panda' }); await x.errore('piena');
+    x.manda({ t: 'entra', codice: tel[0].codice, nome: 'X', pedina: 'vino' }); await x.errore('piena');
     for (const t of tel) {
       const altrui = tel.filter(y => y !== t).map(y => y.token), testo = JSON.stringify(t.arrivati);
       assert.ok(altrui.every(k => !testo.includes(k)), 'un token è arrivato al telefono sbagliato');
@@ -97,8 +97,8 @@ describe('server', { concurrency: true }, () => {
   test('due ingressi nello stesso istante con la stessa pedina: ne passa uno', con({}, async srv => {
     const [capo] = await stanza(srv, 1), a = new Telefono(srv), b = new Telefono(srv);
     await Promise.all([a.aperto, b.aperto]);
-    a.manda({ t: 'entra', codice: capo.codice, nome: 'A', pedina: 'panda' });
-    b.manda({ t: 'entra', codice: capo.codice, nome: 'B', pedina: 'panda' });
+    a.manda({ t: 'entra', codice: capo.codice, nome: 'A', pedina: 'vino' });
+    b.manda({ t: 'entra', codice: capo.codice, nome: 'B', pedina: 'vino' });
     await capo.finche(() => (a.token || b.token) && [...a.arrivati, ...b.arrivati].some(m => m.t === 'errore'));
     assert.equal(!!a.token + !!b.token, 1);
   }));
@@ -200,6 +200,16 @@ describe('server', { concurrency: true }, () => {
     } finally { await srv.chiudi(); fs.rmSync(cartella, { recursive: true, force: true }); }
   });
 
+  test('le partite salvate con le vecchie pedine si riaprono con quelle nuove', async () => {
+    const cartella = cartellaNuova(), giocatori = [['g1', 'panda'], ['g2', 'spritz'], ['g3', 'nutria']].map(([id, pedina]) => ({ id, nome: id, pedina, bot: false, impronta: '', uscito: false }));
+    fs.writeFileSync(path.join(cartella, 'VECC.json'), JSON.stringify({ codice: 'VECC', capo: 'g1', contatore: 3, opzioni: { giri: 0, asta: 15, velocita: 'normale' }, attivita: Date.now(), partita: M.creaPartita(giocatori, { giri: 0 }, () => 0), giocatori }));
+    const srv = await avvia({ porta: 0, host: '127.0.0.1', cartella });
+    const st = srv.stanze.get('VECC');
+    assert.deepEqual(st.giocatori.map(g => g.pedina), ['vino', 'spritz', 'jack']);
+    assert.deepEqual(st.partita.giocatori.map(g => g.pedina).sort(), ['jack', 'spritz', 'vino']);
+    await srv.chiudi();
+  });
+
   test('scambio tra telefoni, con controproposta', con({}, async srv => {
     const tel = await stanza(srv, 2); await comincia(tel);
     const [a, b] = tel, st = await prepara(srv, tel, s => { s.proprieta[1].di = a.id; s.proprieta[3].di = b.id; });
@@ -244,7 +254,7 @@ describe('server', { concurrency: true }, () => {
     const p = require('child_process').spawn(process.execPath, [path.join(__dirname, '..', 'server.js'), '--figlio', '--porta', String(porta), '--cartella', cartella], { stdio: ['pipe', 'ignore', 'ignore'] });
     const finito = new Promise(ok => p.on('exit', ok));
     let g; for (let k = 0; k < 50 && !g; k++) { await dormi(100); const x = new Telefono({ porta }); g = await x.aperto.then(() => x, () => null); }
-    g.manda({ t: 'crea', nome: 'Ada', pedina: 'panda' });
+    g.manda({ t: 'crea', nome: 'Ada', pedina: 'vino' });
     await g.finche(() => g.codice, 'benvenuto');
     p.stdin.end();
     assert.equal(await finito, 0);

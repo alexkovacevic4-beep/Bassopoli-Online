@@ -9,7 +9,7 @@ var ui := Control.new()
 var schermo := Control.new() # menu o sala
 var avvisi := VBoxContainer.new()
 var linea: PanelContainer
-var preferenze := {"nome": "", "pedina": "trattore", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "tunnel": "", "posti": {}}
+var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "tunnel": "", "posti": {}}
 var archivio := "user://preferenze.json"
 
 var stanza := {} # ultimo stato mostrato
@@ -27,6 +27,7 @@ func _ready() -> void:
 		var p = JSON.parse_string(FileAccess.get_file_as_string(archivio))
 		if p is Dictionary: preferenze.merge(p, true)
 	dati = Rete.interi(JSON.parse_string(FileAccess.get_file_as_string("res://dati/gioco.json")))
+	if not dati.pedine.any(func(p): return p.id == preferenze.pedina): preferenze.pedina = "spritz" # scelta prima che le pedine cambiassero
 	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
 	add_child(rete)
 	rete.aperta.connect(_aperta); rete.caduta.connect(_caduta); rete.messaggio.connect(_messaggio)

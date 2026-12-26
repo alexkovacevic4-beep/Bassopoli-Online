@@ -98,6 +98,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       if (!/^[A-Z]{4}\.json$/.test(f)) continue;
       try {
         const d = JSON.parse(fs.readFileSync(path.join(cartella, f), 'utf8'));
+        for (const g of [...d.giocatori, ...(d.partita ? d.partita.giocatori : [])]) g.pedina = dati.pedineVecchie[g.pedina] || g.pedina;
         if (d.partita) {
           const guai = M.verifica(d.partita);
           if (guai.length) throw new Error('non va d\'accordo con data.js: ' + guai[0]);

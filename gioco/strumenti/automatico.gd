@@ -10,20 +10,22 @@ var mosse := 0
 
 func _init(m: Node, comando: String) -> void: main = m; voci = comando.split(",")
 func _ready() -> void:
-	cartella = voci[-1]
+	cartella = voci[-1]; get_window().mouse_passthrough = true # il mouse vero di chi usa il PC non deve disturbare la prova
 	if OS.get_environment("BASSOPOLI_FRETTA"): Engine.time_scale = float(OS.get_environment("BASSOPOLI_FRETTA"))
 	if voci[0] == "riprendi":
-		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": "prova", "indirizzo": "127.0.0.1:" + (OS.get_environment("PORTA") if OS.get_environment("PORTA") else "3100"), "ospite": false, "quando": 0}}; main.menu()
+		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": "prova", "indirizzo": "127.0.0.1:%d" % Ospite.PORTA, "ospite": false, "quando": 0}}; main.menu()
 		await _un_po(0.5); _premi(main.schermo, "Riprendi la partita")
 		if voci.size() > 2: # si guarda e basta
 			while not main.partita.visible: await _un_po(0.1)
 			if voci[1] in ["CASE", "DUEP"]: main.partita.di_chi = main.partita.m.tu; main.partita._lato()
-			await _un_po(1.0); await _scatta(voci[1]); get_tree().quit(); return
+			await _un_po(1.0); await _scatta(voci[1])
+			if voci[1] == "CASE": await _mouse()
+			get_tree().quit(); return
 		while main.stanza.get("partita") == null: await _un_po(0.1)
 		print("riprendi: rientrato in ", main.codice, ", giro ", main.stanza.partita.giro, ", io sono ", main.stanza.tu)
 		_gioca(); return
 	main.preferenze.nome = "Ada" if voci[0] == "ospita" else "Bruno"
-	main.preferenze.pedina = "panda"; main.preferenze.posti = {}
+	main.preferenze.pedina = "jack"; main.preferenze.posti = {}
 	await _scatta("menu")
 	var campi := _tutti(main.schermo, "LineEdit")
 	if voci[0] == "ospita": main.menu(); await _un_po(0.5); _premi(main.schermo, "Ospita una partita")
@@ -36,7 +38,7 @@ func _ready() -> void:
 	while main.stanza.is_empty(): await _un_po(0.1)
 	print(voci[0], ": in sala, codice ", main.codice)
 	if voci[0] == "ospita":
-		var f := FileAccess.open(cartella + "/codice.txt", FileAccess.WRITE); f.store_string(main.codice + "@127.0.0.1:3100"); f.close()
+		var f := FileAccess.open(cartella + "/codice.txt", FileAccess.WRITE); f.store_string(main.codice + "@127.0.0.1:%d" % Ospite.PORTA); f.close()
 		for i in int(voci[2]): _premi(main.schermo, "Aggiungi un bot"); await _un_po(0.4)
 		while main.stanza.giocatori.size() < int(voci[1]) + int(voci[2]): await _un_po(0.2)
 		_premi(main.schermo, "A oltranza" if OS.get_environment("BASSOPOLI_LUNGA") else "10 giri"); _premi(main.schermo, "Svelto"); await _un_po(0.4)
@@ -44,6 +46,33 @@ func _ready() -> void:
 	while main.stanza.get("partita") == null: await _un_po(0.2)
 	print(voci[0], ": partita cominciata")
 	_gioca()
+## Muove un mouse finto sul ventaglio, sul menu e sulle frasi, e controlla che rispondano.
+func _punta(p: Vector2, clic := false) -> void:
+	var v := get_viewport()
+	var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; v.push_input(e, true)
+	if clic: for giu in [true, false]: var b := InputEventMouseButton.new(); b.position = p; b.global_position = p; b.button_index = MOUSE_BUTTON_LEFT; b.pressed = giu; v.push_input(b, true); await _un_po(0.05)
+	await _un_po(0.1)
+func _mouse() -> void:
+	var p: Partita = main.partita
+	var s: Vector2 = main.ui.size
+	p.di_chi = ""; p._lato()
+	await _scatta("ventaglio-chiuso")
+	await _punta(Vector2(s.x / 2 + 30, s.y - 20)); await _un_po(0.6); await _punta(Vector2(s.x / 2 + 150, s.y - 60))
+	if not p.ventaglio.aperto: push_error("il ventaglio non si apre")
+	await _scatta("ventaglio-aperto")
+	await _punta(Vector2(s.x / 2 + 150, s.y - 60), true); await _un_po(0.3)
+	if p.scheda < 0: push_error("la carta del ventaglio non apre il contratto")
+	await _punta(Vector2(s.x / 2, s.y / 2)); await _un_po(0.3)
+	if p.ventaglio.aperto: push_error("il ventaglio non si chiude")
+	await _scatta("ventaglio-contratto"); p.apri(-1)
+	await _punta(p.testata.get_global_rect().get_center(), true); await _un_po(0.2)
+	if not p.tendina.visible: push_error("il menu non si apre")
+	await _punta(p.reazioni.get_global_rect().get_center(), true); await _un_po(0.2)
+	if p.tendina.visible or not p.frasi.visible: push_error("menu e frasi non si danno il cambio")
+	await _scatta("frasi")
+	await _punta(p.testata.get_global_rect().get_center(), true); await _scatta("menu-partita")
+	await _punta(Vector2(s.x / 2, s.y / 2), true)
+	if p.tendina.visible: push_error("il menu non si chiude")
 func _un_po(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
 func _tutti(n: Node, tipo: String) -> Array: return n.find_children("*", tipo, true, false)
 func _premi(dove: Node, testo: String) -> bool:

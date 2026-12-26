@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://8b6xtu57w8qm"
-path="res://.godot/imported/barlow-condensed-latin-600-normal.woff2-d918203f84c7df089bfc2d4aa5a7a260.fontdata"
+uid="uid://cffyi6u8wk0w0"
+path="res://.godot/imported/bassopoli-stretto.ttf-ac1860153678d797538d9839345d29eb.fontdata"
 
 [deps]
 
-source_file="res://caratteri/barlow-condensed-latin-600-normal.woff2"
-dest_files=["res://.godot/imported/barlow-condensed-latin-600-normal.woff2-d918203f84c7df089bfc2d4aa5a7a260.fontdata"]
+source_file="res://caratteri/bassopoli-stretto.ttf"
+dest_files=["res://.godot/imported/bassopoli-stretto.ttf-ac1860153678d797538d9839345d29eb.fontdata"]
 
 [params]
 

@@ -1,5 +1,5 @@
 {
- "impronta": "2c50febf8de4",
+ "impronta": "255254146d56",
  "regole": {
   "soldiIniziali": 1500,
   "stipendioVia": 200,
@@ -780,9 +780,14 @@
  },
  "pedine": [
   {
-   "id": "trattore",
-   "nome": "Trattore",
+   "id": "birra",
+   "nome": "Birra in lattina",
    "colore": "#1e9e46"
+  },
+  {
+   "id": "vino",
+   "nome": "Bottiglia di vino",
+   "colore": "#8a1c5a"
   },
   {
    "id": "spritz",
@@ -790,26 +795,28 @@
    "colore": "#ff6a13"
   },
   {
-   "id": "nutria",
-   "nome": "Nutria",
-   "colore": "#8d5427"
+   "id": "disaronno",
+   "nome": "Disaronno",
+   "colore": "#d99a00"
   },
   {
-   "id": "bici",
-   "nome": "Bici della nonna",
-   "colore": "#e3246f"
+   "id": "vodka",
+   "nome": "Vodka alla fragola",
+   "colore": "#ff4d8d"
   },
   {
-   "id": "panda",
-   "nome": "Panda 4x4",
-   "colore": "#1479e0"
-  },
-  {
-   "id": "zanzara",
-   "nome": "Zanzara",
-   "colore": "#7c3fd9"
+   "id": "jack",
+   "nome": "Jack Daniel's",
+   "colore": "#2b2f36"
   }
  ],
+ "pedineVecchie": {
+  "trattore": "birra",
+  "nutria": "jack",
+  "bici": "vodka",
+  "panda": "vino",
+  "zanzara": "disaronno"
+ },
  "nomiBot": [
   "Bepi",
   "Toni",
