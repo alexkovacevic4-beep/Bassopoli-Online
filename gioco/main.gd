@@ -19,6 +19,8 @@ var intento := {} # cosa fare appena la connessione si apre
 var codice := ""
 var indirizzi: Array = []
 var tentativi := 0
+var partenza := 0 # quando si è cominciato a provare
+var server := "" # quello su internet, sempre allo stesso indirizzo: per entrare basta il codice
 
 func _ready() -> void:
 	# con --posto=2 un secondo giocatore usa lo stesso PC con preferenze sue
@@ -32,6 +34,7 @@ func _ready() -> void:
 	get_window().size_changed.connect(_segui_finestra, CONNECT_DEFERRED) # a passaggio finito: a metà la finestra dice altro
 	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
 	add_child(rete)
+	server = OS.get_environment("BASSOPOLI_SERVER") if OS.get_environment("BASSOPOLI_SERVER") else FileAccess.get_file_as_string("res://dati/server.txt").strip_edges()
 	rete.aperta.connect(_aperta); rete.caduta.connect(_caduta); rete.messaggio.connect(_messaggio)
 	var strato := CanvasLayer.new(); add_child(strato)
 	ui.theme = Stile.tema(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; strato.add_child(ui)
@@ -59,13 +62,29 @@ func avviso(t: String) -> void:
 # ---------- connessione ----------
 
 func _vai(indirizzo: String, cosa: Dictionary) -> void:
-	intento = cosa; tentativi = 0
+	intento = cosa; tentativi = 0; partenza = Time.get_ticks_msec()
+	rete.pazienza = 20.0 if indirizzo == server else 6.0
 	preferenze.indirizzo = indirizzo; salva()
 	rete.connetti(indirizzo)
 	attesa("Accendo la partita…" if Ospite.acceso() else "Mi collego…")
+	if indirizzo == server: _risveglio(partenza)
+## Il server gratuito dorme quando nessuno gioca, e a svegliarsi ci mette circa un minuto.
+func _risveglio(chi: int) -> void:
+	await get_tree().create_timer(4.0).timeout
+	if chi == partenza and rete.voluta and stanza.is_empty(): attesa("Sveglio il server…", "Dormiva perché non giocava nessuno. Ci mette circa un minuto, poi va veloce.")
+func _online() -> bool: return server != "" and preferenze.indirizzo == server
+func _copia(c: String) -> String: return "user://copie/%s.txt" % c.validate_filename()
+func _dimentica(c: String) -> void:
+	preferenze.posti.erase(c); salva()
+	if FileAccess.file_exists(_copia(c)): DirAccess.remove_absolute(_copia(c))
+## Si rientra portando la propria copia della partita: il server potrebbe averla dimenticata dormendo.
+func _rientro(c: String) -> Dictionary:
+	var r := {"t": "rientra", "codice": c, "token": preferenze.posti.get(c, {}).get("token", "")}
+	if _online() and FileAccess.file_exists(_copia(c)): r.copia = FileAccess.get_file_as_string(_copia(c))
+	return r
 func _aperta() -> void:
 	linea.visible = false
-	if not stanza.is_empty(): intento = {"t": "rientra", "codice": codice, "token": preferenze.posti.get(codice, {}).get("token", "")}
+	if not stanza.is_empty(): intento = _rientro(codice)
 	if not intento.is_empty():
 		rete.manda({"t": "sbircia", "codice": intento.codice} if intento.t == "entra" else intento)
 func _caduta() -> void:
@@ -73,16 +92,16 @@ func _caduta() -> void:
 	if not stanza.is_empty(): linea.visible = true; return
 	tentativi += 1
 	# il server appena acceso ci mette un attimo; un indirizzo sbagliato invece non risponderà mai
-	if tentativi >= 5:
+	if (Time.get_ticks_msec() - partenza > 150000) if _online() else (tentativi >= 5):
 		rete.chiudi(); Ospite.spegni(); menu()
-		avviso("Il server non risponde. Controlla l'indirizzo e che chi ospita abbia il gioco aperto.")
+		avviso("Il server non risponde: controlla la connessione o riprova tra qualche minuto." if _online() else "Il server non risponde. Controlla l'indirizzo e che chi ospita abbia il gioco aperto.")
 
 func _messaggio(m: Dictionary) -> void:
 	match m.t:
 		"ciao":
 			indirizzi = m.indirizzi
 			if m.protocollo != PROTOCOLLO or m.dati != dati.impronta:
-				rete.chiudi(); fuori("Il tuo gioco e quello di chi ospita sono versioni diverse: aggiornateli tutti e due.")
+				rete.chiudi(); fuori("Il tuo gioco è una versione diversa da quella del server: serve quella nuova." if _online() else "Il tuo gioco e quello di chi ospita sono versioni diverse: aggiornateli tutti e due.")
 		"sbirciata":
 			if intento.get("t") != "entra": return
 			if m.prese.has(intento.pedina):
@@ -90,21 +109,25 @@ func _messaggio(m: Dictionary) -> void:
 			rete.manda(intento)
 		"benvenuto":
 			intento = {}; codice = m.codice
-			preferenze.posti[codice] = {"token": m.token, "indirizzo": preferenze.indirizzo, "ospite": Ospite.acceso(), "quando": Time.get_unix_time_from_system()}
+			preferenze.posti[codice] = {"token": m.token, "indirizzo": preferenze.indirizzo, "ospite": Ospite.acceso(), "online": _online(), "quando": Time.get_unix_time_from_system()}
 			salva()
+		"copia":
+			DirAccess.make_dir_absolute("user://copie")
+			var f := FileAccess.open(_copia(m.codice), FileAccess.WRITE)
+			if f: f.store_string(m.copia); f.close()
 		"stanza":
 			intento = {}; codice = m.codice
 			coda.append(m); _svolgi()
 		"reazione": partita.reazione(m.chi, dati.reazioni[m.n])
 		"errore":
 			partita.inviato = -1
-			if m.codice == "token": preferenze.posti.erase(codice if codice else intento.get("codice", "")); salva()
+			if m.codice == "token": _dimentica(codice if codice else intento.get("codice", ""))
 			if stanza.is_empty(): rete.chiudi(); Ospite.spegni(); menu()
 			elif m.codice == "token": fuori(m.messaggio); return
 			else: partita.rifai()
 			if m.codice != "vecchia": avviso(m.messaggio)
 		"fuori":
-			if not m.get("altrove", false): preferenze.posti.erase(codice); salva()
+			if not m.get("altrove", false): _dimentica(codice)
 			fuori(m.motivo)
 		"uscito": fuori("")
 
@@ -115,7 +138,7 @@ func fuori(motivo: String) -> void:
 	menu()
 	if motivo: avviso(motivo)
 func esci() -> void:
-	if stanza.get("partita") == null: preferenze.posti.erase(codice); salva()
+	if stanza.get("partita") == null: _dimentica(codice)
 	if not rete.manda({"t": "esci"}): fuori("")
 
 ## Gli stati arrivano anche mentre si sta ancora mostrando il precedente: si mettono in fila.
@@ -156,20 +179,22 @@ func _foglio(figli: Array, largo := 520, alto := 56) -> void:
 	var misura := func(): scorri.custom_minimum_size.y = minf(c.get_combined_minimum_size().y, ui.size.y - alto * 2 - 62)
 	c.minimum_size_changed.connect(misura); margine.resized.connect(misura); misura.call()
 
-func attesa(t: String) -> void:
-	_foglio([Stile.logo(56), Stile.testo(t, 22), Stile.tasto("Annulla", func(): rete.chiudi(); Ospite.spegni(); menu())])
+func attesa(t: String, sotto := "") -> void:
+	_foglio([Stile.logo(56), Stile.testo(t, 22), Stile.entro(Stile.testo(sotto, 18, Color(Stile.K, 0.75), null, true), 480) if sotto else null, Stile.tasto("Annulla", func(): rete.chiudi(); Ospite.spegni(); menu())])
 
 func menu() -> void:
 	partita.nascondi(); tavolo.vetrina = true; stanza = {}; codice = ""
 	var nome := LineEdit.new(); nome.text = preferenze.nome; nome.max_length = 14; nome.placeholder_text = "Come ti chiamano al bar"
 	nome.text_changed.connect(func(t): preferenze.nome = t.strip_edges())
-	var campo := LineEdit.new(); campo.placeholder_text = "Codice o invito"; campo.max_length = 80
+	var campo := LineEdit.new(); campo.placeholder_text = "Codice della partita" if server else "Codice o invito"; campo.max_length = 80
 	var scelte := HFlowContainer.new(); scelte.add_theme_constant_override("h_separation", 6); scelte.add_theme_constant_override("v_separation", 6)
 	var gruppo := ButtonGroup.new()
 	for p in dati.pedine: scelte.add_child(_scelta_pedina(p, gruppo, preferenze.pedina == p.id, true, func(): preferenze.pedina = p.id; salva()))
 	var pronto := func() -> bool:
 		if preferenze.nome == "": avviso("Scrivi il tuo nome."); nome.grab_focus(); return false
 		salva(); return true
+	var crea := func():
+		if pronto.call(): _vai(server, {"t": "crea", "nome": preferenze.nome, "pedina": preferenze.pedina})
 	var ospita := func():
 		if not pronto.call(): return
 		var guaio := Ospite.accendi()
@@ -177,11 +202,11 @@ func menu() -> void:
 		_vai("127.0.0.1:%d" % Ospite.PORTA, {"t": "crea", "nome": preferenze.nome, "pedina": preferenze.pedina})
 	var entra := func():
 		if not pronto.call(): return
-		# un invito è "ABCD@indirizzo"; il codice da solo usa l'ultimo indirizzo
+		# il codice da solo vale sul server; un invito "ABCD@indirizzo" porta sul PC di chi ospita
 		var pezzi: PackedStringArray = campo.text.strip_edges().split("@", true, 1)
 		var c := pezzi[0].strip_edges().to_upper()
 		if c.length() != 4: avviso("Il codice ha 4 lettere."); campo.grab_focus(); return
-		var dove: String = pezzi[1].strip_edges() if pezzi.size() > 1 else preferenze.indirizzo
+		var dove: String = pezzi[1].strip_edges() if pezzi.size() > 1 else server if server else preferenze.indirizzo
 		if preferenze.posti.has(c): _riprendi(c)
 		else: _vai(dove, {"t": "entra", "codice": c, "nome": preferenze.nome, "pedina": preferenze.pedina})
 	campo.text_submitted.connect(func(_t): entra.call())
@@ -189,7 +214,10 @@ func menu() -> void:
 	var figli := [Stile.logo(56), Stile.testo("Il gioco della Bassa padovana e vicentina", 18, Color(Stile.K, 0.75)), Stile.filo(),
 		Stile.testo("Il tuo nome", 17, Stile.K, Stile.titoli), nome, Stile.testo("La tua pedina", 17, Stile.K, Stile.titoli), scelte]
 	for c in salvati.slice(0, 2): figli.append(Stile.tasto("Riprendi la partita " + c, func(): _riprendi(c), "Giallo"))
-	figli.append_array([Stile.tasto("Ospita una partita", ospita, "Primo"), Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]),
+	if server: figli.append(Stile.tasto("Crea una partita", crea, "Primo"))
+	figli.append(Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]))
+	if Ospite.possibile() or not server: figli.append(Stile.tasto("Ospita dal tuo PC", ospita, "Button" if server else "Primo"))
+	figli.append_array([
 		Stile.riga([_tasto_qualita(), _tasto_schermo(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
 	_foglio(figli)
 
@@ -199,7 +227,8 @@ func _riprendi(c: String) -> void:
 		var guaio := Ospite.accendi()
 		if guaio: avviso(guaio); return
 	codice = c
-	_vai(p.indirizzo, {"t": "rientra", "codice": c, "token": p.token})
+	preferenze.indirizzo = server if p.get("online", false) and server else p.indirizzo # il server può aver cambiato casa
+	_vai(preferenze.indirizzo, _rientro(c))
 
 func _tasto_qualita() -> Button:
 	var b := Button.new(); b.theme_type_variation = "Piano"
@@ -242,6 +271,7 @@ func _scelta_pedina(p: Dictionary, gruppo: ButtonGroup, scelta: bool, libera: bo
 	return b
 
 func invito() -> String:
+	if _online(): return codice
 	var dove: String = preferenze.indirizzo
 	if dove.begins_with("127.") and preferenze.tunnel: dove = preferenze.tunnel
 	elif dove.begins_with("127.") and not indirizzi.is_empty(): dove = "%s:%d" % [indirizzi[0], Ospite.PORTA]
@@ -252,11 +282,12 @@ func sala() -> void:
 	var n: int = stanza.giocatori.size()
 	var o: Dictionary = stanza.opzioni
 	var figli := [Stile.testo("Chi gioca?", 34, Stile.K, Stile.titoli),
-		Stile.riga([Stile.testo("Codice", 18), Stile.pannello(Stile.testo(stanza.codice, 32, Stile.K, Stile.titoli), Stile.GIALLO, 10, 12, 0), Stile.tasto("Copia l'invito", func(): DisplayServer.clipboard_set(invito()); avviso("Invito copiato: mandalo ai tuoi amici."))], 16)]
-	if capo:
+		Stile.riga([Stile.testo("Codice", 18), Stile.pannello(Stile.testo(stanza.codice, 32, Stile.K, Stile.titoli), Stile.GIALLO, 10, 12, 0), Stile.tasto("Copia il codice" if _online() else "Copia l'invito", func(): DisplayServer.clipboard_set(invito()); avviso("Copiato: mandalo ai tuoi amici."))], 16)]
+	if _online(): figli.append(Stile.entro(Stile.testo("Per entrare agli amici basta il codice.", 17, Color(Stile.K, 0.8), null, true), 560))
+	elif capo:
 		var tunnel := LineEdit.new(); tunnel.text = preferenze.tunnel; tunnel.placeholder_text = "vuoto: solo in casa"; tunnel.add_theme_font_size_override("font_size", 17)
 		tunnel.text_changed.connect(func(t): preferenze.tunnel = t.strip_edges(); salva())
-		figli.append(Stile.riga([Stile.testo("Indirizzo playit.gg, per internet", 17, Color(Stile.K, 0.8)), Stile.largo(tunnel)]))
+		figli.append(Stile.riga([Stile.testo("Indirizzo del tunnel, per internet", 17, Color(Stile.K, 0.8)), Stile.largo(tunnel)]))
 	figli.append(Stile.filo())
 	for g in stanza.giocatori:
 		var note: Array = []

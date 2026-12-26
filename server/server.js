@@ -19,6 +19,7 @@ try {
   process.exit(1);
 }
 const bot = require('./bot');
+const { creaCopie } = require('./copie');
 
 const LETTERE = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // senza I e O, che si confondono
 const PORTA = 3100;
@@ -62,8 +63,9 @@ function indirizziLocali() {
 
 /* ---------- server ---------- */
 
-function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname, 'salvataggi'), tempi = {} } = {}) {
+function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname, 'salvataggi'), tempi = {}, chiave = null } = {}) {
   const T = { ...TEMPI, ...tempi };
+  const copie = chiave ? creaCopie(chiave) : null; // solo su internet, dove i salvataggi non durano
   const stanze = new Map();
   let inChiusura = false;
   fs.mkdirSync(cartella, { recursive: true });
@@ -74,11 +76,16 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
 
   function scrivi(st) {
     clearTimeout(st.timerSalva); st.timerSalva = null;
-    const testo = JSON.stringify({
+    const d = {
       codice: st.codice, capo: st.capo, contatore: st.contatore, opzioni: st.opzioni, attivita: st.attivita,
       partita: st.partita,
       giocatori: st.giocatori.map(({ id, nome, pedina, bot, impronta, uscito }) => ({ id, nome, pedina, bot, impronta, uscito }))
-    });
+    };
+    const testo = JSON.stringify(d);
+    if (copie) {
+      const copia = JSON.stringify({ t: 'copia', codice: st.codice, copia: copie.chiudi(d) });
+      for (const g of st.giocatori) manda(g.ws, copia);
+    }
     const tmp = fileDi(st.codice) + '.tmp';
     try {
       fs.writeFileSync(tmp, testo);
@@ -93,19 +100,46 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
     if (!st.timerSalva && stanze.has(st.codice)) st.timerSalva = setTimeout(() => scrivi(st), 150);
   }
 
+  /** Rimette in piedi una stanza da un salvataggio o da una copia. */
+  function riapri(d) {
+    for (const g of [...d.giocatori, ...(d.partita ? d.partita.giocatori : [])]) g.pedina = dati.pedineVecchie[g.pedina] || g.pedina;
+    if (d.partita) {
+      const guai = M.verifica(d.partita);
+      if (guai.length) throw new Error('non va d\'accordo con data.js: ' + guai[0]);
+    }
+    const st = nuovaStanza(d.codice);
+    Object.assign(st, { capo: d.capo, contatore: d.contatore, opzioni: d.opzioni, attivita: d.attivita, partita: d.partita });
+    st.giocatori = d.giocatori.map(g => ({ ...g, ws: null, scollegatoDal: g.bot ? null : Date.now(), automatico: false }));
+    return st;
+  }
+
+  const suoPosto = (giocatori, token) => {
+    const cerca = Buffer.from(impronta(token || ''));
+    return giocatori.find(x => x.impronta && crypto.timingSafeEqual(Buffer.from(x.impronta), cerca));
+  };
+  const passo = d => d.partita ? d.partita.versioneStato : -1;
+  /**
+   * Chi rientra porta la sua copia: serve se il server nel frattempo ha dimenticato la partita.
+   * Vale anche se un altro è rientrato prima con una copia più vecchia, purché da allora nessuno abbia mosso.
+   */
+  function riprendiDaCopia(codice, m) {
+    const c = copie && m.copia ? copie.apri(m.copia) : null;
+    if (!c || c.codice !== codice || !suoPosto(c.giocatori, m.token)) return;
+    const st = stanze.get(codice);
+    if (!st) {
+      if (stanze.size >= MAX_STANZE) no('Troppe partite aperte: riprova più tardi.');
+      try { riapri(c).daCopia = passo(c); } catch (e) { console.error(`Copia di ${codice} rifiutata: ${e.message}`); stanze.delete(codice); }
+    } else if (st.daCopia !== undefined && st.daCopia === passo(st) && passo(c) > passo(st) && suoPosto(st.giocatori, m.token)) {
+      st.partita = c.partita; st.opzioni = c.opzioni; st.daCopia = passo(c); st.asta = null; st.ferma = true;
+      trasmetti(st);
+    }
+  }
+
   function carica() {
     for (const f of fs.readdirSync(cartella)) {
       if (!/^[A-Z]{4}\.json$/.test(f)) continue;
       try {
-        const d = JSON.parse(fs.readFileSync(path.join(cartella, f), 'utf8'));
-        for (const g of [...d.giocatori, ...(d.partita ? d.partita.giocatori : [])]) g.pedina = dati.pedineVecchie[g.pedina] || g.pedina;
-        if (d.partita) {
-          const guai = M.verifica(d.partita);
-          if (guai.length) throw new Error('non va d\'accordo con data.js: ' + guai[0]);
-        }
-        const st = nuovaStanza(d.codice);
-        Object.assign(st, { capo: d.capo, contatore: d.contatore, opzioni: d.opzioni, attivita: d.attivita, partita: d.partita });
-        st.giocatori = d.giocatori.map(g => ({ ...g, ws: null, scollegatoDal: g.bot ? null : Date.now(), automatico: false }));
+        riapri(JSON.parse(fs.readFileSync(path.join(cartella, f), 'utf8')));
       } catch (e) {
         console.error(`Partita ${f} messa da parte: ${e.message}`);
         stanze.delete(f.slice(0, 4));
@@ -146,7 +180,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
     const ora = Date.now();
     for (const st of stanze.values()) {
       if (presenti(st).length) continue;
-      if (ora - st.attivita > (st.partita ? 7 * 24 : 2) * 3600e3) elimina(st);
+      if (ora - st.attivita > (st.partita ? (copie ? 12 : 7 * 24) : 2) * 3600e3) elimina(st); // con le copie basta riportarla
     }
   }
 
@@ -358,9 +392,9 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       siediti(st, ws, nome, m.pedina);
     },
     rientra(ws, m) {
-      const st = stanze.get(String(m.codice || '').toUpperCase());
-      const cerca = Buffer.from(impronta(m.token || ''));
-      const g = st && st.giocatori.find(x => x.impronta && crypto.timingSafeEqual(Buffer.from(x.impronta), cerca));
+      const codice = String(m.codice || '').toUpperCase();
+      riprendiDaCopia(codice, m);
+      const st = stanze.get(codice), g = st && suoPosto(st.giocatori, m.token);
       if (!g) no('Questa partita non c\'è più.', 'token');
       collega(st, g, ws);
       salva(st); programma(st); trasmetti(st);
@@ -451,12 +485,12 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
 
   // Il gioco parla solo via websocket: in http si risponde giusto a chi controlla se il server è vivo.
   const http_ = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Bassopoli\n'); });
-  const wss = new WebSocketServer({ server: http_, maxPayload: 16 * 1024 });
+  const wss = new WebSocketServer({ server: http_, maxPayload: 64 * 1024 });
   wss.on('error', () => { /* già gestito da http_ */ });
 
   wss.on('connection', ws => {
     ws.vivo = true; ws.gettoni = T.raffica; ws.ultimo = Date.now(); ws.posto = null; ws.guarda = null;
-    manda(ws, { t: 'ciao', protocollo: PROTOCOLLO, dati: IMPRONTA_DATI, indirizzi: indirizziLocali().map(a => a.ip) });
+    manda(ws, { t: 'ciao', protocollo: PROTOCOLLO, dati: IMPRONTA_DATI, indirizzi: copie ? [] : indirizziLocali().map(a => a.ip) });
     ws.on('pong', () => { ws.vivo = true; });
     ws.on('error', () => { /* segue sempre "close" */ });
     ws.on('close', () => lascia(ws));
@@ -494,8 +528,13 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
     inChiusura = true;
     clearInterval(battito); clearInterval(pulizia);
     for (const st of stanze.values()) { clearTimeout(st.timer); clearTimeout(st.timerAsta); if (st.timerSalva) scrivi(st); }
-    for (const ws of wss.clients) ws.terminate();
-    return new Promise(ok => { wss.close(); http_.close(() => ok()); http_.closeAllConnections(); });
+    const fine = () => {
+      for (const ws of wss.clients) ws.terminate();
+      return new Promise(ok => { wss.close(); http_.close(() => ok()); http_.closeAllConnections(); });
+    };
+    if (!copie) return fine();
+    for (const ws of wss.clients) ws.close(1012); // così le ultime copie arrivano prima della chiusura
+    return new Promise(ok => setTimeout(ok, 400)).then(fine);
   }
 
   return new Promise((ok, ko) => {
@@ -513,13 +552,14 @@ module.exports = { avvia, indirizziLocali, IMPRONTA_DATI };
 if (require.main === module) {
   const voce = (nome, altrimenti) => { const i = process.argv.indexOf('--' + nome); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : altrimenti; };
   const porta = Number(voce('porta', process.env.PORT)) || PORTA, cartella = voce('cartella', process.env.DATA_DIR), figlio = process.argv.includes('--figlio');
+  const chiave = process.env.CHIAVE || null; // su internet: accende le copie di sicurezza (vedi copie.js)
   if (figlio) {
     const diario = path.join(cartella || __dirname, 'server.log');
     fs.mkdirSync(path.dirname(diario), { recursive: true });
     fs.writeFileSync(diario, '');
     console.log = console.error = (...x) => { try { fs.appendFileSync(diario, x.map(v => (v && v.stack) || String(v)).join(' ') + '\n'); } catch { /* pazienza */ } };
   }
-  avvia({ porta, cartella }).then(srv => {
+  avvia({ porta, cartella, chiave }).then(srv => {
     console.log(`\n  BASSOPOLI è acceso sulla porta ${srv.porta}. Pronti, partenza, ombra!\n`);
     indirizziLocali().forEach(a => console.log(`  In casa ci si collega a:  ${a.ip}:${srv.porta}   (${a.nome})`));
     console.log('  Per spegnere: Ctrl+C. Le partite restano salvate.\n');

@@ -29,7 +29,7 @@ func _ready() -> void:
 	main.preferenze.pedina = "jack"; main.preferenze.posti = {}
 	await _scatta("menu")
 	var campi := _tutti(main.schermo, "LineEdit")
-	if voci[0] == "ospita": main.menu(); await _un_po(0.5); _premi(main.schermo, "Ospita una partita")
+	if voci[0] == "ospita": main.menu(); await _un_po(0.5); _premi(main.schermo, "Crea una partita" if main.server else "Ospita dal tuo PC")
 	else:
 		main.menu(); campi = _tutti(main.schermo, "LineEdit")
 		while not FileAccess.file_exists(cartella + "/codice.txt"): await _un_po(0.3)
@@ -39,7 +39,7 @@ func _ready() -> void:
 	while main.stanza.is_empty(): await _un_po(0.1)
 	print(voci[0], ": in sala, codice ", main.codice)
 	if voci[0] == "ospita":
-		var f := FileAccess.open(cartella + "/codice.txt", FileAccess.WRITE); f.store_string(main.codice + "@127.0.0.1:%d" % Ospite.PORTA); f.close()
+		var f := FileAccess.open(cartella + "/codice.txt", FileAccess.WRITE); f.store_string(main.codice if main.server else main.codice + "@127.0.0.1:%d" % Ospite.PORTA); f.close()
 		for i in int(voci[2]): _premi(main.schermo, "Aggiungi un bot"); await _un_po(0.4)
 		while main.stanza.giocatori.size() < int(voci[1]) + int(voci[2]): await _un_po(0.2)
 		_premi(main.schermo, "A oltranza" if OS.get_environment("BASSOPOLI_LUNGA") else "10 giri"); _premi(main.schermo, "Svelto"); await _un_po(0.4)

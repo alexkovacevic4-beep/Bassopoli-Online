@@ -178,7 +178,7 @@ func _riempi_tendina() -> void:
 	var f: Button = main._tasto_schermo()
 	for b in [q, f]: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
-		_voce("Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
+		_voce("Copia il codice" if main._online() else "Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
 		q, f, _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
 	for r in s.registro.slice(-5):
 		var l := Stile.entro(Stile.testo(r.testo, 16, Stile.K, null, true), 310); figli.append(l)

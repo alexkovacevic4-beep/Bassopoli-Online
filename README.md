@@ -4,18 +4,22 @@ Il gioco da tavolo della Bassa padovana e vicentina, in 3D, con ognuno sul propr
 
 ## Giocare
 
-Serve [Node.js](https://nodejs.org) (dalla 18 in su) sul PC di chi ospita. La prima volta, nella cartella `server`: `npm install`.
+1. Apri `Gioca.bat`, scrivi il nome, scegli la pedina e premi **Crea una partita**.
+2. Dai agli amici il codice di 4 lettere: loro lo scrivono nel campo "Codice della partita" e premono **Entra**.
 
-1. Apri `Gioca.bat`, scrivi il nome, scegli la pedina e premi **Ospita una partita**.
-2. Premi **Copia l'invito** e mandalo agli amici: loro lo incollano nel campo "Codice o invito" e premono **Entra**.
-3. Per provare in due sullo stesso PC apri anche `Gioca - secondo giocatore.bat`.
+Le partite interrotte si ritrovano con **Riprendi la partita**.
 
-Si gioca finché chi ospita tiene aperto il gioco. Se lo chiude, la partita è salvata e si continua con **Riprendi la partita**.
+### Il server su internet
 
-### Via internet, con playit.gg
+Gira su [Render](https://render.com), nel piano gratuito, e si crea da `render.yaml` (New > Blueprint). Il suo indirizzo sta in `gioco/dati/server.txt`, per esempio `https://nome.onrender.com`; se il file è vuoto il gioco funziona solo ospitando dal proprio PC.
 
-1. In playit.gg crea un tunnel **TCP** verso la porta locale **3100**.
-2. Nella sala d'attesa scrivi l'indirizzo del tunnel (per esempio `nome.gl.at.ply.gg:12345`) nel campo apposito. Resta salvato e finisce da solo negli inviti.
+- Dopo 15 minuti senza nessuno si addormenta: il primo che si collega aspetta circa un minuto.
+- Dormendo dimentica i file, quindi ogni giocatore tiene sul suo PC una copia della partita e la riporta quando rientra. È cifrata con la variabile `CHIAVE` del server: se la cambi, le partite in sospeso si perdono.
+- A ogni push che tocca `server` Render lo aggiorna da solo. Se cambiano prezzi o carte (`data.js`), tutti devono avere il gioco nuovo.
+
+### Ospitare dal proprio PC
+
+Serve [Node.js](https://nodejs.org) (dalla 18 in su). La prima volta, nella cartella `server`: `npm install`. Poi **Ospita dal tuo PC** e **Copia l'invito**: gli amici in casa lo incollano al posto del codice. Via internet serve un tunnel TCP o HTTPS verso la porta 3100, da scrivere nella sala d'attesa. Si gioca finché chi ospita tiene aperto il gioco. Per provare in due sullo stesso PC apri anche `Gioca - secondo giocatore.bat`.
 
 ### Con o senza aste
 

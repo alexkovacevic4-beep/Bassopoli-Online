@@ -7,6 +7,8 @@ static var processo := {}
 static func _cartella_server() -> String:
 	var accanto := OS.get_executable_path().get_base_dir().path_join("server")
 	return accanto if FileAccess.file_exists(accanto.path_join("server.js")) else ProjectSettings.globalize_path("res://").path_join("../server").simplify_path()
+## Chi riceve solo il gioco, senza la cartella del server, non può ospitare dal suo PC.
+static func possibile() -> bool: return FileAccess.file_exists(_cartella_server().path_join("server.js"))
 static func acceso() -> bool: return not processo.is_empty() and OS.is_process_running(processo.pid)
 ## Restituisce "" se è partito, altrimenti il motivo in parole semplici.
 static func accendi() -> String:

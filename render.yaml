@@ -1,0 +1,15 @@
+# Il server di Bassopoli Online su Render (render.com): New > Blueprint, e scegli questo repository.
+services:
+  - type: web
+    name: bassopoli-online
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      # Cifra le copie delle partite che i giocatori tengono sul loro PC. Se cambia, quelle in sospeso si perdono.
+      - key: CHIAVE
+        generateValue: true

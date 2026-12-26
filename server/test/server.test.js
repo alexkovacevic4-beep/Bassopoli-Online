@@ -200,6 +200,53 @@ describe('server', { concurrency: true }, () => {
     } finally { await srv.chiudi(); fs.rmSync(cartella, { recursive: true, force: true }); }
   });
 
+  test('server che dimentica tutto: la partita torna dalle copie dei giocatori, e nessuno le può toccare', async () => {
+    const apri = (chiave = 'segreta') => avvia({ porta: 0, host: '127.0.0.1', cartella: cartellaNuova(), tempi: LENTI, chiave });
+    let srv = await apri();
+    const tel = await stanza(srv, 2), codice = tel[0].codice;
+    await comincia(tel);
+    const copiaDi = t => t.arrivati.filter(m => m.t === 'copia').at(-1);
+    const turno = tel.find(t => t.stato.puoi.tira) || tel[0];
+    await turno.finche(() => copiaDi(turno), 'prima copia');
+    const vecchia = copiaDi(tel[1]).copia, prima = tel[0].stato.partita.versioneStato;
+    turno.azione({ tipo: 'tira' });
+    await tel[0].finche(() => tel[0].stato.partita.versioneStato > prima, 'mossa');
+    await srv.chiudi(); // spento appena dopo la mossa: l'ultima copia deve arrivare lo stesso
+    await tel[0].finche(() => copiaDi(tel[0]).copia !== vecchia && tel[0].ws.readyState === 3, 'ultima copia');
+    const ultima = copiaDi(tel[0]).copia, stato = tel[0].stato.partita;
+    assert.ok(!/mazzo|segret/.test(Buffer.from(ultima, 'base64').toString('latin1')));
+
+    srv = await apri();
+    const x = new Telefono(srv); await x.aperto;
+    x.manda({ t: 'rientra', codice, token: tel[0].token }); await x.errore('token'); // senza copia non c'è più
+    const b = Buffer.from(ultima, 'base64'); b[60] ^= 1;
+    for (const m of [{ token: tel[0].token, copia: b.toString('base64') }, { token: 'altro', copia: ultima }, { token: tel[0].token, copia: { a: 1 } }]) {
+      x.arrivati = []; x.manda({ t: 'rientra', codice, ...m }); await x.errore('token');
+    }
+    assert.equal(srv.stanze.size, 0);
+    // il primo che rientra ha una copia vecchia; il secondo porta quella giusta
+    const due = new Telefono(srv); await due.aperto;
+    due.manda({ t: 'rientra', codice, token: tel[1].token, copia: vecchia });
+    await due.finche(() => due.stato, 'rientro con la copia vecchia');
+    assert.equal(due.stato.partita.versioneStato, prima);
+    const uno = new Telefono(srv); await uno.aperto;
+    uno.manda({ t: 'rientra', codice, token: tel[0].token, copia: ultima });
+    await uno.finche(() => uno.stato, 'rientro');
+    await due.finche(() => due.stato.partita.versioneStato === stato.versioneStato, 'allineamento');
+    assert.deepEqual(uno.stato.partita.giocatori, stato.giocatori);
+    assert.equal(uno.stato.tu, tel[0].stato.tu);
+    // una copia vecchia non riporta indietro una partita in corso
+    uno.manda({ t: 'rientra', codice, token: tel[0].token, copia: vecchia });
+    await dormi(80);
+    assert.equal(due.stato.partita.versioneStato, stato.versioneStato);
+    await srv.chiudi();
+    // la copia di un altro server non vale
+    srv = await apri('diversa');
+    const y = new Telefono(srv); await y.aperto;
+    y.manda({ t: 'rientra', codice, token: tel[0].token, copia: ultima }); await y.errore('token');
+    assert.deepEqual(y.arrivati[0].indirizzi, []);
+    await srv.chiudi();
+  });
   test('le partite salvate con le vecchie pedine si riaprono con quelle nuove', async () => {
     const cartella = cartellaNuova(), giocatori = [['g1', 'panda'], ['g2', 'spritz'], ['g3', 'nutria']].map(([id, pedina]) => ({ id, nome: id, pedina, bot: false, impronta: '', uscito: false }));
     fs.writeFileSync(path.join(cartella, 'VECC.json'), JSON.stringify({ codice: 'VECC', capo: 'g1', contatore: 3, opzioni: { giri: 0, asta: 15, velocita: 'normale' }, attivita: Date.now(), partita: M.creaPartita(giocatori, { giri: 0 }, () => 0), giocatori }));
