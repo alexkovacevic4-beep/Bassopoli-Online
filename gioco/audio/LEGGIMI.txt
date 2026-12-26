@@ -1,7 +1,12 @@
 I SUONI DI BASSOPOLI ONLINE
 
-Metti qui i file audio con il nome giusto e riapri il gioco: non serve altro.
-Vanno bene .ogg, .mp3 e .wav (per esempio "dadi.mp3"). Quelli che mancano semplicemente non si sentono.
+Il gioco suona i file di questa cartella, riconoscendoli dal nome. Vanno bene .ogg, .mp3 e .wav.
+Quelli che mancano semplicemente non si sentono.
+
+PER CAMBIARE UN SUONO
+Togli il file che c'è e metti il tuo con lo stesso nome, poi riapri il gioco.
+Se ci sono anche le versioni con il numero (dado-2.wav, dado-3.wav...) togli pure quelle, se no si alternano con la tua.
+La cartella "i-miei" il gioco non la guarda: serve per tenere da parte i file che non vuoi usare adesso.
 
 SUL TABELLONE
   dadi         il lancio dei dadi, tutto intero (dura circa 2 secondi)

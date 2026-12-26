@@ -17,6 +17,7 @@ var continui := {} # nome -> {"voce": AudioStreamPlayer, "voglio": volume da rag
 func _init() -> void:
 	io = self; process_mode = PROCESS_MODE_ALWAYS
 	for canale in ["Suoni", "Musica"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, canale)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new()) # tanti suoni insieme non devono gracchiare
 	file = {}; strani = []
 	for f in DirAccess.get_files_at(CARTELLA):
 		var tipo := f.get_extension().to_lower()
@@ -28,6 +29,11 @@ func _init() -> void:
 		if VOLUMI.has(nome): s = AudioStreamOggVorbis.load_from_file(CARTELLA + f) if tipo == "ogg" else AudioStreamMP3.load_from_file(CARTELLA + f) if tipo == "mp3" else AudioStreamWAV.load_from_file(CARTELLA + f)
 		if s == null or s.get_length() <= 0: strani.append(f); continue
 		file.get_or_add(nome, []).append(s)
+	# un suono continuo con una versione sola gira senza stacchi; con più versioni si alternano
+	if file.get("treno", []).size() == 1:
+		var t: AudioStream = file.treno[0]
+		if t is AudioStreamWAV: t.loop_mode = AudioStreamWAV.LOOP_FORWARD; t.loop_end = roundi(t.get_length() * t.mix_rate)
+		else: t.loop = true
 func _ready() -> void:
 	if file.has("clic"): get_tree().node_added.connect(func(n): if n is Button and not n.pressed.is_connected(_clic): n.pressed.connect(_clic))
 static func _clic() -> void: suona("clic")

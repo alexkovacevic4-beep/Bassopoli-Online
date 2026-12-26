@@ -31,7 +31,7 @@ La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. 
 
 ## Suoni
 
-Si aggiungono mettendo i file (`.ogg`, `.mp3`, `.wav`) in `gioco/audio` con il nome giusto, per esempio `dadi.mp3`, `treno.ogg`, `passo.wav`: l'elenco è in `gioco/audio/LEGGIMI.txt`. Quelli che mancano non suonano. I tasti "Suoni" e "Musica" compaiono nel menu quando c'è almeno un file.
+Stanno in `gioco/audio` e il gioco li riconosce dal nome (`dado.wav`, `treno.wav`, `musica.mp3`): l'elenco, e come cambiarli, è in `gioco/audio/LEGGIMI.txt`. Quelli di serie non sono registrazioni: li calcola `disegni/suoni.py` (serve Python con numpy; `python disegni/suoni.py dado` rifà solo quello), e `disegni/suoni-mp3.ps1` comprime la musica. Il volume si regola dal menu con "Suoni" e "Musica"; `gioco/audio/i-miei` è una cartella da parte, che il gioco e git non guardano.
 
 ## Com'è fatto
 
