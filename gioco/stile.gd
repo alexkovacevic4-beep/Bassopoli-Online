@@ -75,6 +75,8 @@ static func testo(t: String, grande := 18, colore := K, carattere: Font = null, 
 	return l
 static func centrato(t: String, grande := 18, colore := K, carattere: Font = null, a_capo := false) -> Label:
 	var l := testo(t, grande, colore, carattere, a_capo); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
+## Una scritta che va a capo in `w` punti: saperlo subito evita che per un attimo diventi altissima.
+static func entro(l: Label, w: float) -> Label: l.custom_minimum_size.x = w; l.size.x = w; return l
 static func tasto(t: String, fai: Callable, tipo := "Button", acceso := true) -> Button:
 	var b := Button.new(); b.text = t; b.theme_type_variation = tipo; b.disabled = not acceso
 	b.pressed.connect(fai)
@@ -100,7 +102,7 @@ static func schei(n: int) -> String:
 	while t.length() > 3: r = "." + t.right(3) + r; t = t.left(-3)
 	return ("-" if n < 0 else "") + t + r + " S"
 ## Il colore delle scritte che si legge meglio su uno sfondo.
-static func sopra(sfondo: Color) -> Color: return K if sfondo.r * 0.3 + sfondo.g * 0.59 + sfondo.b * 0.11 > 0.56 else Color.WHITE
+static func sopra(sfondo: Color, soglia := 0.56) -> Color: return K if sfondo.r * 0.3 + sfondo.g * 0.59 + sfondo.b * 0.11 > soglia else Color.WHITE
 
 static func icona(nome: String, lato: int, colore := K) -> TextureRect:
 	if not icone.has(nome): var i: Image = load("res://dati/icone/%s.png" % nome).get_image(); i.generate_mipmaps(); icone[nome] = ImageTexture.create_from_image(i)

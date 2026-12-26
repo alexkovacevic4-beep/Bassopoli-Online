@@ -18,7 +18,7 @@ func _ready() -> void:
 		if voci.size() > 2: # si guarda e basta
 			while not main.partita.visible: await _un_po(0.1)
 			if voci[1] in ["CASE", "DUEP"]: main.partita.di_chi = main.partita.m.tu; main.partita._lato()
-			await _un_po(1.0); await _scatta(voci[1])
+			await _un_po(3.0); print(voci[1], " fps ", Engine.get_frames_per_second()); await _scatta(voci[1])
 			if voci[1] == "CASE": await _mouse()
 			get_tree().quit(); return
 		while main.stanza.get("partita") == null: await _un_po(0.1)
@@ -45,6 +45,7 @@ func _ready() -> void:
 		await _scatta("sala"); _premi(main.schermo, "Comincia la partita")
 	while main.stanza.get("partita") == null: await _un_po(0.2)
 	print(voci[0], ": partita cominciata")
+	if OS.get_environment("BASSOPOLI_FILM"): _film()
 	_gioca()
 ## Muove un mouse finto sul ventaglio, sul menu e sulle frasi, e controlla che rispondano.
 func _punta(p: Vector2, clic := false) -> void:
@@ -52,6 +53,17 @@ func _punta(p: Vector2, clic := false) -> void:
 	var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; v.push_input(e, true)
 	if clic: for giu in [true, false]: var b := InputEventMouseButton.new(); b.position = p; b.global_position = p; b.button_index = MOUSE_BUTTON_LEFT; b.pressed = giu; v.push_input(b, true); await _un_po(0.05)
 	await _un_po(0.1)
+## Un provino della telecamera: un fotogramma ogni mezzo secondo, venticinque per foglio.
+func _film() -> void:
+	for f in 4:
+		var foglio := Image.create_empty(2000, 1125, false, Image.FORMAT_RGB8)
+		for k in 25:
+			await _un_po(0.45); await RenderingServer.frame_post_draw
+			var i := get_viewport().get_texture().get_image(); i.convert(Image.FORMAT_RGB8); i.resize(400, 225, Image.INTERPOLATE_BILINEAR)
+			@warning_ignore("integer_division")
+			foglio.blit_rect(i, Rect2i(0, 0, 400, 225), Vector2i(k % 5 * 400, k / 5 * 225))
+		foglio.save_png("%s/film%d.png" % [cartella, f])
+	get_tree().quit()
 func _mouse() -> void:
 	var p: Partita = main.partita
 	var s: Vector2 = main.ui.size
@@ -73,6 +85,21 @@ func _mouse() -> void:
 	await _punta(p.testata.get_global_rect().get_center(), true); await _scatta("menu-partita")
 	await _punta(Vector2(s.x / 2, s.y / 2), true)
 	if p.tendina.visible: push_error("il menu non si chiude")
+	# le conferme: annullare non cambia niente, confermare sì
+	p.apri(5); await _un_po(0.2)
+	_premi(p.lato, "Ipoteca"); await _un_po(0.2)
+	if not p.velo.visible: push_error("l'ipoteca non chiede conferma")
+	await _scatta("conferma")
+	var esc := InputEventAction.new(); esc.action = "ui_cancel"; esc.pressed = true; get_viewport().push_input(esc); await _un_po(0.4)
+	if p.velo.visible or p.m.partita.proprieta["5"].ipotecata: push_error("Esc non annulla l'ipoteca")
+	_premi(p.lato, "Ipoteca"); await _un_po(0.2); _premi(p.velo, "Annulla"); await _un_po(0.4)
+	if p.velo.visible or p.m.partita.proprieta["5"].ipotecata: push_error("Annulla non annulla l'ipoteca")
+	_premi(p.lato, "Ipoteca"); await _un_po(0.2); _premi(p.velo, "Ipoteca"); await _un_po(1.0)
+	if not p.m.partita.proprieta["5"].ipotecata: push_error("la conferma non ipoteca")
+	await _scatta("ipotecata"); p.apri(6); await _scatta("carta-mia"); p.apri(37); await _scatta("carta-altrui"); p.apri(-1)
+	p._esci(); await _un_po(0.2)
+	if not p.velo.visible: push_error("uscire non chiede conferma")
+	_premi(p.velo, "Annulla")
 func _un_po(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
 func _tutti(n: Node, tipo: String) -> Array: return n.find_children("*", tipo, true, false)
 func _premi(dove: Node, testo: String) -> bool:
@@ -90,7 +117,7 @@ func _process(_dt: float) -> void:
 		viste["timbro"] = true
 		for k in 4:
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s-timbro%d.png" % [cartella, voci[0], k]); await _un_po(0.2)
-	if voci[0] == "ospita" and main.occupato and main.partita.visible and main.tavolo.voluta.dist == 19.0 and not viste.has("dadi"): _scatta("dadi")
+	if voci[0] == "ospita" and main.occupato and main.partita.visible and main.tavolo.scena == "dadi" and not viste.has("dadi"): _scatta("dadi")
 func _gioca() -> void:
 	var p: Partita = main.partita
 	while main.stanza.get("partita") != null:
@@ -109,7 +136,8 @@ func _gioca() -> void:
 			var i: int = p.m.puoi.costruisci[0] if not main.occupato and not p.m.puoi.costruisci.is_empty() else -1
 			if i >= 0 and p._g(p.m.tu).soldi > 400: p.agisci({"tipo": "costruisci", "casella": i, "case": s.proprieta[str(i)].case}); mosse += 1; continue
 		if mosse == 12: p.apri(39); await _scatta("contratto"); p.apri(-1)
-		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button")).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica", "Tutte", "×"])
+		if p.velo.visible: await _scatta("chiede"); _premi(p.velo, _tutti(p.velo, "Button")[0].text); await _un_po(0.05); continue
+		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button") + (_tutti(p.lato, "Button") if s.fase == "compra" and p.m.puoi.tocca else [])).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica", "Tutte", "×"])
 		if b.is_empty() or p.inviato >= 0: continue
 		var quale: Button = b[0] if randf() < 0.75 else b.pick_random()
 		mosse += 1; quale.pressed.emit()

@@ -5,7 +5,8 @@ signal casella_toccata(i: int)
 signal timbrata(i: int) # il timbro ha appena toccato la carta
 const F := preload("res://forme.gd")
 const P := preload("res://pezzi.gd")
-const PANORAMA := {"mira": Vector3(0, 0, 1.75), "dist": 32.0, "alto": 56.0, "giro": 0.0}
+const M := preload("res://monumenti.gd")
+const PANORAMA := {"mira": Vector3(0, 0, 1.6), "dist": 34.5, "alto": 56.0, "giro": 0.0}
 const LIVELLI := ["alta", "media", "bassa"]
 
 var dati: Dictionary # gioco.json
@@ -16,9 +17,15 @@ var amb := Environment.new()
 var sole: DirectionalLight3D
 var vista := PANORAMA.duplicate()
 var voluta := PANORAMA.duplicate()
-var mossa_giro := 0.0 # quanto il giocatore ha spostato la telecamera rispetto a quella automatica
-var mossa_alto := 0.0
-var zoom := 1.0
+# La telecamera la muove solo il gioco: durante gli eventi segue l'azione, poi si mette dove serve per la mossa che si aspetta.
+var spinta := {"mira": Vector3.ZERO, "dist": 0.0, "alto": 0.0, "giro": 0.0} # velocità, per partire e fermarsi con dolcezza
+var calma := 0.5 # quanti secondi ci mette, circa, ad arrivare
+var riposo := {} # la vista tra un evento e l'altro; vuota mentre si mostrano gli eventi
+var tieni := 0.0 # fino a quando restare sull'ultimo evento
+var segue: Node3D # la pedina che cammina
+var sguardo := -1 # la casella di cui qualcuno ha aperto il contratto
+var treno_in_scena := false
+var scena := "" # cosa si sta mostrando
 var scarto := 0.0 # sposta il tabellone a sinistra quando a destra è aperto un pannello
 var vetrina := true # nel menu la telecamera gira piano intorno al tavolo
 var tempo := 0.0
@@ -26,6 +33,7 @@ var tempo := 0.0
 var pedine := {}
 var pos := {}
 var edifici := {}
+var monumenti: Array[Node3D] = []
 var segni := {}
 var dadi: Array[Node3D] = []
 var lanci: Array = []
@@ -58,7 +66,7 @@ func prepara(d: Dictionary, qualita: String) -> void:
 	impronta = _immagine("venduto.png")
 	var f := FileAccess.open("res://dati/dadi.bin", FileAccess.READ)
 	lanci = f.get_var(); f.close()
-	_luci(); _piano(); _paesaggio(); _pezzi()
+	_luci(); _piano(); _paesaggio(); _pezzi(); _monumenti()
 	occhio.fov = 25; occhio.near = 0.2; occhio.far = 200; occhio.attributes = attributi
 	add_child(occhio)
 	metti_qualita(qualita)
@@ -160,6 +168,21 @@ func _paesaggio() -> void:
 		var dp := PlaneMesh.new(); dp.size = Vector2(1.03, 1.38)
 		_metti(P.pezzo(dp, dm), q[1] + sin(8 * 2.3) * 0.012, 3.5 + cos(8 * 1.7) * 0.012, q[2] + sin(8 * 3.1) * 0.02, 0.2355)
 
+## Un modellino accanto a ogni casella, sul tavolo, appena fuori dal bordo.
+func _monumenti() -> void:
+	for i in 40:
+		var c: Dictionary = mappa.caselle[i]
+		var d: Dictionary = dati.caselle[i]
+		var tinta := Contratto.tinta(dati, d) if d.has("prezzo") else Color({"imprevisti": "#f7941d", "probabilita": "#35b4f0", "via": "#ffc9c2", "prigione": "#ff9f45", "parcheggio": "#ffd23f", "vaiInNebbia": "#b9dcea"}.get(d.tipo, "#fff3dc"))
+		var x: float = signf(c.x) * 6.74 if c.angolo or c.fuori[0] else c.x
+		var z: float = signf(c.z) * 6.74 if c.angolo or c.fuori[1] else c.z
+		monumenti.append(_metti(M.modello(d, tinta), x, z, -x / 6.74 * 0.32, -0.3))
+## Il modellino fa un saltello quando qualcuno arriva sulla sua casella.
+func _salta(i: int) -> void:
+	var n := monumenti[i]
+	n.scale = Vector3(1.12, 0.78, 1.12)
+	create_tween().set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT).tween_property(n, "scale", Vector3.ONE, 0.9)
+
 func _pezzi() -> void:
 	for i in 2:
 		var d := P.dado_finto(); add_child(d); dadi.append(d)
@@ -171,9 +194,9 @@ func _pezzi() -> void:
 	carrozze = P.carrozze()
 	for c in carrozze: _metti(c, 0, 0, 0, 0, 1.2); c.visible = false
 	fumo = _sbuffi(60, 1.6, false); add_child(fumo)
-	_metti(P.pezzo(F.disco(1.05, 0.12, 0.03, 64), P.mat("carta", Color("#c8141c"))), 8.3, -4.6, 0, -0.36)
-	_metti(P.pezzo(F.disco(0.9, 0.13, 0.02, 64), P.mat("carta", Color("#fff3d6"))), 8.3, -4.6, 0, -0.36)
-	_metti(P.bicchiere(), 8.3, -4.6, 0.9, -0.29, 5.6)
+	_metti(P.pezzo(F.disco(1.05, 0.12, 0.03, 64), P.mat("carta", Color("#c8141c"))), 9.3, -4.0, 0, -0.36)
+	_metti(P.pezzo(F.disco(0.9, 0.13, 0.02, 64), P.mat("carta", Color("#fff3d6"))), 9.3, -4.0, 0, -0.36)
+	_metti(P.bicchiere(), 9.3, -4.0, 0.9, -0.29, 5.6)
 	var v := FogVolume.new(); v.size = Vector3(17, 1.5, 17); v.position.y = 0.35
 	nebbia = FogMaterial.new(); nebbia.density = 0.0; nebbia.albedo = Color("#dfe8ea"); nebbia.edge_fade = 0.35; nebbia.height_falloff = 1.6
 	var n3 := NoiseTexture3D.new(); n3.width = 64; n3.height = 32; n3.depth = 64; n3.seamless = true; var nn := FastNoiseLite.new(); nn.frequency = 0.035; n3.noise = nn; nebbia.density_texture = n3
@@ -203,6 +226,7 @@ func svuota() -> void:
 	for x in segni.values(): x.nodo.queue_free()
 	pedine = {}; pos = {}; edifici = {}; segni = {}
 	anello.visible = false; cornice.visible = false
+	riposo = {}; segue = null; sguardo = -1; treno_in_scena = false; scena = ""
 
 ## Allinea il tavolo allo stato. `m` è il messaggio "stanza" del server.
 func aggiorna(m: Dictionary) -> void:
@@ -234,6 +258,22 @@ func aggiorna(m: Dictionary) -> void:
 	cornice.position = Vector3(c.x, 0, c.z); cornice.mesh = F.cornice(c.w, c.d, 0.05, 0.03)
 	anello.visible = pedine.has(chi.id) and s.fase != "finita"
 	anello.set_meta("di", chi.id)
+	riposo = _vista_per(s); scena = ""
+## Dove guardare mentre si aspetta una mossa.
+func _vista_per(s: Dictionary) -> Dictionary:
+	var dove := func(id): for g in s.giocatori: if g.id == id: return int(g.pos)
+	if s.fase == "finita": return {"mira": Vector3(0, 0, 1.0), "dist": 31.0, "alto": 42.0, "giro": 0.0, "orbita": 26.0} # un giro lento intorno al tavolo
+	if s.asta != null: return _vista_casella(int(s.asta.casella), 13.5, 46.0)
+	match s.fase:
+		"compra": return _vista_casella(int(s.giocatori[s.turno].pos), 12.5, 42.0)
+		"debito": return _vista_casella(dove.call(s.debiti[0].da), 16.0, 46.0)
+		"carta": return {"mira": Vector3(-2.6 if s.carta != null and s.carta.mazzo == "imprevisti" else 2.6, 0, 3.4), "dist": 17.0, "alto": 50.0, "giro": 0.0}
+	# tutto il tabellone, appena girato verso chi gioca
+	var c: Dictionary = mappa.caselle[int(s.giocatori[s.turno].pos)]
+	return {"mira": PANORAMA.mira + Vector3(c.x, 0, c.z) * 0.06, "dist": PANORAMA.dist, "alto": PANORAMA.alto, "giro": -c.x * 0.6}
+func _vista_casella(i: int, dist: float, alto: float) -> Dictionary:
+	var c: Dictionary = mappa.caselle[i]
+	return {"mira": Vector3(c.x + c.fuori[0] * 0.3, 0, c.z + c.fuori[1] * 0.3 + dist * 0.045), "dist": dist, "alto": alto, "giro": -c.x * 2.0}
 func colore_di(pedina: String) -> Color:
 	for p in dati.pedine: if p.id == pedina: return Color(p.colore)
 	return Color.GRAY
@@ -269,7 +309,7 @@ func _segna(i: int, p: Dictionary, colore) -> void:
 	var c: Dictionary = mappa.caselle[i]
 	var n := Node3D.new(); n.position = Vector3(c.x, 0, c.z)
 	var di_lato: bool = c.fuori[0] != 0
-	n.add_child(P.pezzo(F.scatola(Vector3(0.12, 0.09, c.d * 0.9) if di_lato else Vector3(c.w * 0.9, 0.09, 0.12), 0.025), P.mat("smalto", colore), Vector3(c.fuori[0], 0, c.fuori[1]) * 0.68 + Vector3(0, 0.045, 0)))
+	n.add_child(P.pezzo(F.scatola(Vector3(0.12, 0.09, c.d * 0.9) if di_lato else Vector3(c.w * 0.9, 0.09, 0.12), 0.025), P.mat("legno", colore), Vector3(c.fuori[0], 0, c.fuori[1]) * 0.68 + Vector3(0, 0.045, 0)))
 	if p.ipotecata:
 		var velo := PlaneMesh.new(); velo.size = Vector2(c.w * 0.95, c.d * 0.95)
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.05, 0.12, 0.16, 0.78); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.8
@@ -311,6 +351,7 @@ func _costruisci(i: int, quante: int) -> void:
 
 ## Mostra gli eventi uno alla volta. I tempi sono gli stessi di durataAnimazione() in server.js.
 func anima(m: Dictionary) -> void:
+	riposo = {}; sguardo = -1
 	for e in m.partita.eventi:
 		match e.tipo:
 			"dadi": await _tira(e.dadi, int(m.partita.contaRegistro))
@@ -318,7 +359,9 @@ func anima(m: Dictionary) -> void:
 			"nebbia": await _caigo(e.chi)
 			"acquisto": await _timbra(int(e.casella))
 			"aggiudicata": if e.chi != null: await _timbra(int(e.casella))
-			"turno": panoramica()
+			"affitto": _mostra_casella(int(e.casella), 11.0, 40.0, 1.6)
+			"cantiere": _mostra_casella(int(e.casella), 9.5, 38.0, 2.2)
+			"bancarotta": if pos.has(e.chi): _mostra_casella(pos[e.chi], 11.0, 36.0, 2.2)
 
 func _ferma_dadi(facce: Array) -> void:
 	for i in 2:
@@ -327,15 +370,18 @@ func _ferma_dadi(facce: Array) -> void:
 		dadi[i].get_child(0).quaternion = P.giro_faccia(int(facce[i]), 2)
 ## `seme` è uguale per tutti: così ogni giocatore vede lo stesso lancio.
 func _tira(facce: Array, seme: int) -> void:
-	inquadra(Vector3(0, 0, 0.6), 19.0, 47.0)
+	scena = "dadi"; inquadra(Vector3(0, 0, 0.6), 20.0, 44.0, -vista.mira.x * 2.5, 0.35)
 	var l: Dictionary = lanci[hash(seme) % lanci.size()]
 	var foto: PackedFloat32Array = l.fotogrammi
 	# il lancio è registrato: si gira il dado dentro la sua traiettoria perché alla fine mostri il numero del server
 	for i in 2: dadi[i].get_child(0).quaternion = P.giro_faccia(int(facce[i]), int(l.facce[i]))
 	@warning_ignore("integer_division")
 	var ultimo := foto.size() / 14 - 1
+	var fermi := (Vector3(foto[ultimo * 14], 0, foto[ultimo * 14 + 2]) + Vector3(foto[ultimo * 14 + 7], 0, foto[ultimo * 14 + 9])) / 2
+	var vicino := false
 	var t := 0.0
 	while true:
+		if t > 0.75 and not vicino: vicino = true; inquadra(fermi + Vector3(0, 0, 0.4), 12.5, 58.0, 0.0, 0.4) # si avvicina mentre i dadi si fermano
 		var x := minf(t * 60.0, ultimo)
 		var k := mini(int(x), ultimo - 1)
 		for i in 2:
@@ -355,13 +401,11 @@ func _cammina(id: String, da: int, passi: int) -> void:
 	var dura := minf(0.2, 2.6 / absi(passi))
 	pos.erase(id)
 	n.scale = Vector3.ONE
+	scena = "muovi"; inquadra(n.position, 17.0 if absi(passi) > 12 else 14.5, 42.0, 0.0, 0.35); segue = n
 	for k in absi(passi):
 		var c: Dictionary = mappa.caselle[posmod(da + verso * (k + 1), 40)]
 		var meta := Vector3(c.x + c.fuori[0] * 0.2, 0, c.z + c.fuori[1] * 0.2)
 		var via := n.position
-		if k % 3 == 0 or k == absi(passi) - 1:
-			var f: Dictionary = mappa.caselle[posmod(da + verso * mini(absi(passi), k + 3), 40)]
-			inquadra(Vector3(f.x * 0.72, 0, f.z * 0.72), 15.5, 44.0, -signf(f.x) * 8.0 * absf(f.x) / 5.25)
 		var giro := n.rotation.y
 		var g2 := giro + angle_difference(giro, atan2(-(meta.z - via.z), meta.x - via.x) + (0.0 if verso > 0 else PI))
 		var t := create_tween()
@@ -370,7 +414,8 @@ func _cammina(id: String, da: int, passi: int) -> void:
 			n.rotation.y = lerpf(giro, g2, minf(1.0, q * 1.6)), 0.0, 1.0, dura)
 		await t.finished
 	pos[id] = posmod(da + passi, 40)
-	_schiera()
+	_schiera(); _salta(pos[id])
+	_mostra_casella(pos[id], 11.5, 40.0, 1.0)
 	var casella: Dictionary = dati.caselle[pos[id]]
 	if casella.tipo == "stazione": treno(pos[id])
 	await _pausa(0.3)
@@ -378,7 +423,7 @@ func _cammina(id: String, da: int, passi: int) -> void:
 func _caigo(id: String) -> void:
 	if not pedine.has(id): return
 	var n: Node3D = pedine[id]
-	inquadra(Vector3(-0.6, 0, 1.2), 25.0, 45.0)
+	scena = "nebbia"; inquadra(Vector3(n.position.x * 0.5, 0, n.position.z * 0.5 + 0.8), 21.0, 38.0, -n.position.x * 2.0, 0.6)
 	if livello != "bassa":
 		amb.volumetric_fog_enabled = true
 		create_tween().tween_property(nebbia, "density", 0.75, 0.8)
@@ -387,7 +432,7 @@ func _caigo(id: String) -> void:
 	for i in 40: if dati.caselle[i].tipo == "prigione": pos[id] = i
 	n.position = _posto(id).p
 	_schiera(); _nuvola(n.position)
-	inquadra(Vector3(n.position.x * 0.8, 0, n.position.z * 0.8), 14.0, 40.0)
+	_salta(pos[id]); _mostra_casella(pos[id], 13.0, 34.0, 1.8)
 	await _pausa(1.3)
 	var t := create_tween(); t.tween_property(nebbia, "density", 0.0, 1.6); t.tween_callback(func(): amb.volumetric_fog_enabled = false)
 
@@ -396,7 +441,7 @@ func _timbra(i: int) -> void:
 	var c: Dictionary = mappa.caselle[i]
 	# verso il centro del tabellone, così non schiaccia la pedina di chi compra
 	var dove := Vector3(c.x - c.fuori[0] * 0.52, 0, c.z - c.fuori[1] * 0.4)
-	inquadra(Vector3(c.x * 0.9, 0.2, c.z * 0.9), 9.8, 63.0)
+	scena = "timbro"; inquadra(Vector3(c.x * 0.94, 0.1, c.z * 0.94 + 0.2), 10.4, 58.0, -c.x * 1.2, 0.3, 1.9)
 	var n := P.timbro(); add_child(n)
 	n.position = dove + Vector3(0.5, 3.4, 0.5); n.rotation = Vector3(0.25, 0.5, -0.2)
 	var t := create_tween()
@@ -406,7 +451,7 @@ func _timbra(i: int) -> void:
 	var foglio := PlaneMesh.new(); foglio.size = Vector2(0.96, 0.384)
 	var m := StandardMaterial3D.new(); m.albedo_texture = impronta; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.96, 0.94, 0.94); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.render_priority = 2; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var segno := P.pezzo(foglio, m, dove + Vector3(0, 0.014, 0), Vector3(0, 0.14, 0)); segno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(segno)
-	scossa = 1.0; timbrata.emit(i)
+	scossa = 1.0; timbrata.emit(i); _salta(i)
 	for k in [-1.0, 1.0]: _nuvola(dove + Vector3(k * 0.5, 0.05, 0.1))
 	var su := create_tween()
 	su.tween_property(n, "scale", Vector3(1.04, 0.86, 1.04), 0.05); su.tween_property(n, "scale", Vector3.ONE, 0.12)
@@ -417,7 +462,7 @@ func _timbra(i: int) -> void:
 
 func treno(i: int) -> void:
 	if corsa >= 0: return
-	linea = mappa.rami["ovest" if i in [5, 15] else "nord"].map(tavolo); corsa = 0.0
+	linea = mappa.rami["ovest" if i in [5, 15] else "nord"].map(tavolo); corsa = 0.0; treno_in_scena = true
 func _punto(s: float) -> Vector2:
 	for i in range(1, linea.size()):
 		var l: float = linea[i].distance_to(linea[i - 1])
@@ -442,22 +487,43 @@ func _muovi_treno(dt: float) -> void:
 		if i == 0:
 			fumo.emitting = pres > 0.5
 			if pres > 0.5: fumo.global_position = c.to_global(Vector3(0.17, 0.4, 0))
+	if corsa > lunga: treno_in_scena = false
 	if corsa > lunga + 2.2: corsa = -1.0
 
 # ---------- telecamera ----------
 
-func inquadra(mira: Vector3, dist: float, alto: float, giro := 0.0) -> void: voluta = {"mira": mira, "dist": dist, "alto": alto, "giro": giro}
-func panoramica() -> void: voluta = PANORAMA.duplicate()
-func vista_libera() -> void: mossa_giro = 0; mossa_alto = 0; zoom = 1
+## Porta la telecamera su un evento; per `resta` secondi nessuna vista di riposo la sposta.
+func inquadra(mira: Vector3, dist: float, alto: float, giro := 0.0, dura := 0.5, resta := 0.0) -> void:
+	voluta = {"mira": mira, "dist": dist, "alto": alto, "giro": giro}; calma = dura; tieni = tempo + resta; segue = null; treno_in_scena = false
+func _mostra_casella(i: int, dist: float, alto: float, resta: float) -> void: var q := _vista_casella(i, dist, alto); inquadra(q.mira, dist, alto, q.giro, 0.4, resta)
+func panoramica() -> void: inquadra(PANORAMA.mira, PANORAMA.dist, PANORAMA.alto, 0.0, 0.8)
+## Avvicina la vista ad `a` come una molla senza rimbalzo.
+func _molla(chiave: String, a, dt: float, dura: float) -> void:
+	var w := 2.0 / maxf(0.05, dura)
+	var x := w * dt
+	var e := 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x)
+	var d = vista[chiave] - a
+	var q = (spinta[chiave] + d * w) * dt
+	spinta[chiave] = (spinta[chiave] - q * w) * e; vista[chiave] = a + (d + q) * e
+func _regia() -> void:
+	if segue != null and is_instance_valid(segue): # dietro la pedina, guardando un po' verso il centro
+		var p := segue.position; voluta.mira = Vector3(p.x * 0.88, 0, p.z * 0.88 + 0.5); voluta.giro = -p.x * 2.2
+	elif riposo.is_empty() or tempo < tieni: return
+	elif sguardo >= 0: voluta = _vista_casella(sguardo, 17.0, 48.0); calma = 0.5
+	elif treno_in_scena and carrozze[0].visible: # il treno che passa
+		var t: Vector3 = carrozze[0].position; voluta = {"mira": Vector3(t.x * 0.8, 0, t.z * 0.8 + 0.7), "dist": 15.0, "alto": 40.0, "giro": -t.x * 2.0}; calma = 0.7
+	else: voluta = riposo; calma = 0.75
 
 func _process(dt: float) -> void:
 	tempo += dt
 	if vetrina: voluta = {"mira": Vector3(1.6, 0, 0.6), "dist": 21.0, "alto": 24.0, "giro": -24.0 + sin(tempo * 0.09) * 26.0}
+	else: _regia()
 	var k := 1.0 - exp(-dt * 3.2)
-	for q in ["mira", "dist", "alto", "giro"]: vista[q] = lerp(vista[q], voluta[q], k)
-	var al := deg_to_rad(clampf(vista.alto + (0.0 if vetrina else mossa_alto), 10, 88))
-	var gi := deg_to_rad(vista.giro + (0.0 if vetrina else mossa_giro))
-	var di: float = vista.dist * (1.0 if vetrina else zoom)
+	for q in ["mira", "dist", "alto", "giro"]: _molla(q, voluta[q] + (sin(tempo * 0.35) * voluta.get("orbita", 0.0) if q == "giro" else 0.0) if q != "mira" else voluta.mira, dt, 0.6 if vetrina else calma)
+	# un respiro leggerissimo, perché l'inquadratura non sembri mai ferma
+	var al := deg_to_rad(clampf(vista.alto + sin(tempo * 0.31) * 0.5, 10, 88))
+	var gi := deg_to_rad(vista.giro + sin(tempo * 0.23) * 0.9)
+	var di: float = vista.dist
 	occhio.position = vista.mira + Vector3(sin(gi) * cos(al), sin(al), cos(gi) * cos(al)) * di
 	occhio.look_at(vista.mira)
 	if scossa > 0.01: # il colpo del timbro
@@ -478,18 +544,16 @@ func casella_sotto(p: Vector2) -> int:
 	var q := da + verso * (-da.y / verso.y)
 	for i in 40:
 		var c: Dictionary = mappa.caselle[i]
-		if absf(q.x - c.x) <= c.w / 2 and absf(q.z - c.z) <= c.d / 2: return i
+		# vale anche il modellino, che sta fuori dal bordo
+		var x := clampf(q.x, -6.0, 6.0) if absf(q.x) < 7.25 else q.x
+		var z := clampf(q.z, -6.0, 6.0) if absf(q.z) < 7.25 else q.z
+		if absf(x - c.x) <= c.w / 2 and absf(z - c.z) <= c.d / 2: return i
 	return -1
 var _premuto := Vector2.INF
 func _unhandled_input(e: InputEvent) -> void:
 	if vetrina: return
-	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed: _premuto = e.position
-			elif _premuto.distance_to(e.position) < 6:
-				var i := casella_sotto(e.position)
-				if i >= 0: casella_toccata.emit(i)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: zoom = maxf(0.4, zoom * 0.92)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom = minf(1.5, zoom * 1.08)
-	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT and _premuto.distance_to(e.position) >= 6:
-		mossa_giro -= e.relative.x * 0.2; mossa_alto = clampf(mossa_alto + e.relative.y * 0.15, -45, 35)
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed: _premuto = e.position
+		elif _premuto.distance_to(e.position) < 12:
+			var i := casella_sotto(e.position)
+			if i >= 0: casella_toccata.emit(i)

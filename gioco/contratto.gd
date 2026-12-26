@@ -18,8 +18,9 @@ static func _margini(c: Control, lati: int, sopra: int) -> MarginContainer:
 	for l in ["top", "bottom"]: m.add_theme_constant_override("margin_" + l, sopra)
 	m.add_child(c); return m
 
+## Una carta sola: in cima di chi è (`striscia`, su `sfondo`), poi il contratto, sotto i pulsanti.
 ## `p` è lo stato della proprietà (di, case, ipotecata), `affitto` quello che si paga adesso.
-static func intero(dati: Dictionary, i: int, p: Dictionary, affitto: int) -> Control:
+static func intero(dati: Dictionary, i: int, p: Dictionary, affitto: int, striscia: Control, sfondo: Color, sotto: Array) -> Control:
 	var c: Dictionary = dati.caselle[i]
 	var colore := tinta(dati, c)
 	var righe := []
@@ -31,13 +32,13 @@ static func intero(dati: Dictionary, i: int, p: Dictionary, affitto: int) -> Con
 	var testa: Control
 	if c.tipo == "paese":
 		var su := Stile.sopra(colore)
-		testa = _testa(colore, [Stile.centrato("CONTRATTO", 14, su, Stile.titoli), Stile.centrato(c.nome.to_upper(), 27, su, Stile.titoli, true)], 10, 7)
+		testa = _testa(colore, [Stile.centrato("CONTRATTO", 14, su, Stile.titoli), Stile.entro(Stile.centrato(c.nome.to_upper(), 27, su, Stile.titoli, true), INTERO - 60)], 10, 7)
 		var doppio: bool = sua and p.case == 0 and affitto == c.affitti[0] * 2
 		riga.call("Affitto", Stile.schei(c.affitti[0]), sua and p.case == 0 and not doppio)
 		riga.call("Con il gruppo completo", Stile.schei(c.affitti[0] * 2), doppio)
 		for k in range(1, 6): riga.call("Con il capannone" if k == 5 else "Con 1 casetta" if k == 1 else "Con %d casette" % k, Stile.schei(c.affitti[k]), sua and p.case == k)
 	else:
-		testa = _margini(Stile.colonna([Stile.in_mezzo(Stile.icona(icona(c), 78, colore)), Stile.centrato(c.nome.to_upper(), 25, Stile.K, Stile.titoli, true)], 2), 10, 8)
+		testa = _margini(Stile.colonna([Stile.in_mezzo(Stile.icona(icona(c), 78, colore)), Stile.entro(Stile.centrato(c.nome.to_upper(), 25, Stile.K, Stile.titoli, true), INTERO - 60)], 2), 10, 8)
 		if c.tipo == "stazione":
 			for k in 4: riga.call("Affitto" if k == 0 else "Con %d stazioni" % (k + 1), Stile.schei(dati.regole.affittiStazioni[k]), sua and affitto == dati.regole.affittiStazioni[k])
 		else:
@@ -46,8 +47,10 @@ static func intero(dati: Dictionary, i: int, p: Dictionary, affitto: int) -> Con
 	if c.tipo == "paese": righe.append(Stile.centrato("Ogni casetta costa %s" % Stile.schei(dati.gruppi[c.gruppo].costoCasa), 16))
 	righe.append(Stile.centrato("Valore ipotecario %s" % Stile.schei(floori(c.prezzo / 2.0)), 16))
 	var dentro := _bordata([testa, Stile.filo(Stile.K, 3), _margini(Stile.colonna(righe, 1), 8, 9)], 3, 10)
-	var carta := Stile.incornicia(dentro, Stile.riquadro(Stile.CARTA, 0, Stile.K, 11, 18, 18)); carta.custom_minimum_size.x = INTERO
-	if p.ipotecata: _sbarra(carta, "IPOTECATA", 38)
+	var corpo := Stile.incornicia(dentro, StyleBoxEmpty.new()); corpo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if p.ipotecata: _sbarra(corpo, "IPOTECATA", 38)
+	var carta := Stile.incornicia(Stile.colonna([_testa(sfondo, [striscia], 9, 18), _margini(Stile.colonna([corpo] + sotto, 9), 11, 11)], 0), Stile.riquadro(Stile.CARTA, 0, Stile.K, 0, 18, 18))
+	carta.custom_minimum_size.x = INTERO; carta.set_meta("corpo", corpo)
 	return carta
 
 ## Sulla carta ipotecata una striscia scura, storta.
@@ -61,7 +64,7 @@ static func _sbarra(carta: Control, t: String, grande: int) -> void:
 static func piccolo(dati: Dictionary, i: int, p: Dictionary, nota: String, largo := 158) -> Control:
 	var c: Dictionary = dati.caselle[i]
 	var colore := tinta(dati, c)
-	var nome := Stile.centrato(c.nome, 18, Stile.sopra(colore), Stile.stretti, true); nome.custom_minimum_size = Vector2(largo - 30, 42); nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; nome.max_lines_visible = 2
+	var nome := Stile.centrato(c.nome, 18, Stile.sopra(colore), Stile.stretti, true); nome.custom_minimum_size = Vector2(largo - 30, 42); nome.size.x = largo - 30; nome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; nome.max_lines_visible = 2
 	nome.add_theme_constant_override("line_spacing", -4)
 	var sotto: Control
 	if p.case: # le casette verdi e il capannone rosso, come i segnalini
