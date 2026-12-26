@@ -173,10 +173,12 @@ func _apri_tendina() -> void:
 func _riempi_tendina() -> void:
 	Stile.vuota(tendina)
 	var s: Dictionary = m.partita
-	var q: Button = main._tasto_qualita(); q.alignment = HORIZONTAL_ALIGNMENT_LEFT; q.add_theme_font_override("font", Stile.titoli)
+	var q: Button = main._tasto_qualita()
+	var f: Button = main._tasto_schermo()
+	for b in [q, f]: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
 		_voce("Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
-		q, _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
+		q, f, _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
 	for r in s.registro.slice(-5):
 		var l := Stile.testo(r.testo, 16, Stile.K, null, true); l.custom_minimum_size.x = 310; figli.append(l)
 	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()

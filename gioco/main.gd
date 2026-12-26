@@ -9,7 +9,7 @@ var ui := Control.new()
 var schermo := Control.new() # menu o sala
 var avvisi := VBoxContainer.new()
 var linea: PanelContainer
-var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "tunnel": "", "posti": {}}
+var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "intero": false, "tunnel": "", "posti": {}}
 var archivio := "user://preferenze.json"
 
 var stanza := {} # ultimo stato mostrato
@@ -28,6 +28,8 @@ func _ready() -> void:
 		if p is Dictionary: preferenze.merge(p, true)
 	dati = Rete.interi(JSON.parse_string(FileAccess.get_file_as_string("res://dati/gioco.json")))
 	if not dati.pedine.any(func(p): return p.id == preferenze.pedina): preferenze.pedina = "spritz" # scelta prima che le pedine cambiassero
+	if preferenze.intero: metti_schermo(true)
+	get_window().size_changed.connect(_segui_finestra, CONNECT_DEFERRED) # a passaggio finito: a metà la finestra dice altro
 	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
 	add_child(rete)
 	rete.aperta.connect(_aperta); rete.caduta.connect(_caduta); rete.messaggio.connect(_messaggio)
@@ -188,7 +190,7 @@ func menu() -> void:
 		Stile.testo("Il tuo nome", 17, Stile.K, Stile.titoli), nome, Stile.testo("La tua pedina", 17, Stile.K, Stile.titoli), scelte]
 	for c in salvati.slice(0, 2): figli.append(Stile.tasto("Riprendi la partita " + c, func(): _riprendi(c), "Giallo"))
 	figli.append_array([Stile.tasto("Ospita una partita", ospita, "Primo"), Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]),
-		Stile.riga([_tasto_qualita(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
+		Stile.riga([_tasto_qualita(), _tasto_schermo(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
 	_foglio(figli)
 
 func _riprendi(c: String) -> void:
@@ -207,6 +209,27 @@ func _tasto_qualita() -> Button:
 		tavolo.metti_qualita(preferenze.qualita); salva(); scrivi.call())
 	scrivi.call()
 	return b
+
+## Finestra normale o schermo intero in finestra: la seconda copre tutto senza bordi, e con Alt+Tab si passa subito ad altro.
+var modo_finestra := Window.MODE_WINDOWED # normale o ingrandita: ci si torna quando si esce dallo schermo intero
+func metti_schermo(intero: bool) -> void: get_window().mode = Window.MODE_FULLSCREEN if intero else modo_finestra
+func cambia_schermo() -> void: metti_schermo(not preferenze.intero); _segui_finestra()
+## La finestra può cambiare anche da sola (Alt+Invio lo gestisce Godot): preferenza e tasti seguono quello che è davvero.
+func _segui_finestra() -> void:
+	var modo := get_window().mode
+	if modo in [Window.MODE_WINDOWED, Window.MODE_MAXIMIZED]: modo_finestra = modo
+	elif modo == Window.MODE_MINIMIZED: return
+	var intero := modo in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if intero == preferenze.intero: return
+	preferenze.intero = intero; salva()
+	for b in get_tree().get_nodes_in_group("tasto_schermo"): b.text = _nome_schermo()
+func _nome_schermo() -> String: return "Schermo: " + ("intero" if preferenze.intero else "finestra")
+func _tasto_schermo() -> Button:
+	var b := Button.new(); b.theme_type_variation = "Piano"; b.text = _nome_schermo(); b.tooltip_text = "Anche con F11"; b.add_to_group("tasto_schermo")
+	b.pressed.connect(cambia_schermo)
+	return b
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F11: cambia_schermo(); get_viewport().set_input_as_handled()
 
 func _scelta_pedina(p: Dictionary, gruppo: ButtonGroup, scelta: bool, libera: bool, fai: Callable) -> Button:
 	var b := Button.new(); b.toggle_mode = true; b.button_group = gruppo; b.set_pressed_no_signal(scelta); b.disabled = not libera

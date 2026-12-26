@@ -93,7 +93,7 @@ func _luci() -> void:
 	amb.tonemap_mode = Environment.TONE_MAPPER_LINEAR # così i colori restano quelli disegnati, senza sbiadire
 	amb.adjustment_enabled = true; amb.adjustment_saturation = 1.14
 	amb.sdfgi_min_cell_size = 0.06; amb.sdfgi_cascades = 6; amb.sdfgi_use_occlusion = true; amb.sdfgi_energy = 0.55; amb.sdfgi_bounce_feedback = 0.3
-	amb.ssao_radius = 0.35; amb.ssao_intensity = 1.6; amb.ssao_light_affect = 0.45 # leggera, ma visibile anche dove batte la lampada
+	amb.ssao_radius = 0.5; amb.ssao_intensity = 4.5; amb.ssao_light_affect = 0.9 # ben visibile, anche dove batte la lampada
 	amb.ssil_radius = 1.6
 	amb.ssr_max_steps = 96; amb.ssr_fade_out = 4.0
 	amb.glow_intensity = 0.35; amb.glow_bloom = 0.0; amb.glow_hdr_threshold = 1.6

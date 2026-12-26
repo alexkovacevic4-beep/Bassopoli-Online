@@ -23,7 +23,7 @@ Nella sala d'attesa chi ospita sceglie quanto durano le aste, oppure **Senza ast
 
 ## Comandi
 
-La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. Clic su una casella (o sul suo edificio nel plastico) per la carta, clic su un giocatore per le sue proprietà. Per scambiare: "Scambia" quando tocca a te, oppure "Proponi uno scambio" dal pannello o dalla carta di un altro giocatore, anche fuori dal tuo turno; chi riceve può accettare, rilanciare, rifiutare o pensarci. Ipoteche, vendite, scambi e altre mosse senza ritorno chiedono conferma. "Grafica", nel menu, cambia qualità (alta, media, bassa).
+La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. Clic su una casella (o sul suo edificio nel plastico) per la carta, clic su un giocatore per le sue proprietà. Per scambiare: "Scambia" quando tocca a te, oppure "Proponi uno scambio" dal pannello o dalla carta di un altro giocatore, anche fuori dal tuo turno; chi riceve può accettare, rilanciare, rifiutare o pensarci. Ipoteche, vendite, scambi e altre mosse senza ritorno chiedono conferma. "Grafica", nel menu, cambia qualità (alta, media, bassa); "Schermo", o F11, passa dalla finestra allo schermo intero in finestra e viceversa.
 
 ## Com'è fatto
 
