@@ -12,6 +12,9 @@ var torna := "" # elenco da cui si è aperto il contratto
 var foglio: Control # il contratto intero, quando si vede
 var di_chi_e: Label # la scritta in cima alla carta
 var tasti: Control # i pulsanti sulla carta
+var scambio := Scambio.new(self)
+var striscia := PanelContainer.new() # le proposte rimandate e la mia in attesa
+var rimandati := {} # le proposte a cui si è detto "Ci penso"
 var velo := ColorRect.new() # la richiesta di conferma, davanti a tutto
 var vale := Callable() # finché è vera la domanda ha senso
 var dorso: Control # la carta pescata, ancora coperta
@@ -36,7 +39,7 @@ func _init(principale: Node) -> void:
 	main = principale
 	visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT)
 	testata = _tondino("menu", _apri_tendina); reazioni = _tondino("chat", _apri_frasi)
-	for c in [persone, banconote, reazioni, lato, azioni, ventaglio, carta, fine, testata, tendina, frasi, velo]: add_child(c)
+	for c in [persone, banconote, reazioni, lato, striscia, azioni, ventaglio, carta, fine, testata, tendina, frasi, scambio, velo]: add_child(c)
 	velo.color = Color(0.03, 0.08, 0.16, 0.55); velo.set_anchors_preset(PRESET_FULL_RECT); velo.visible = false; velo.z_index = 5
 	ventaglio.scelta.connect(func(i): apri(-1 if scheda == i else i))
 	persone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 16); persone.add_theme_constant_override("separation", 8); persone.mouse_filter = MOUSE_FILTER_IGNORE
@@ -44,6 +47,7 @@ func _init(principale: Node) -> void:
 	azioni.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 18); azioni.grow_horizontal = GROW_DIRECTION_BOTH; azioni.grow_vertical = GROW_DIRECTION_BEGIN
 	tendina.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); tendina.offset_top = 80; tendina.grow_horizontal = GROW_DIRECTION_BEGIN
 	frasi.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); frasi.offset_bottom = -82; frasi.offset_top = -82; frasi.grow_horizontal = GROW_DIRECTION_BEGIN; frasi.grow_vertical = GROW_DIRECTION_BEGIN
+	striscia.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE); striscia.grow_horizontal = GROW_DIRECTION_BOTH; striscia.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 0, Stile.K, 9, 12, 16)); striscia.visible = false
 	for p in [tendina, frasi]: p.visible = false; p.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 0, Stile.K, 12, 18, 18))
 	lato.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); lato.offset_top = 80; lato.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); lato.mouse_filter = MOUSE_FILTER_IGNORE; lato.grow_horizontal = GROW_DIRECTION_BEGIN; lato.visible = false
 	reazioni.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); reazioni.grow_horizontal = GROW_DIRECTION_BEGIN; reazioni.grow_vertical = GROW_DIRECTION_BEGIN
@@ -53,7 +57,7 @@ func _init(principale: Node) -> void:
 
 func nascondi() -> void:
 	if dorso: dorso.queue_free(); dorso = null
-	visible = false; velo.visible = false; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
+	visible = false; velo.visible = false; scambio.chiudi(); striscia.visible = false; rimandati = {}; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
 	ventaglio.svuota(); banconote.svuota()
 	for p in [lato, carta, fine, tendina, frasi]: p.visible = false
 	main.tavolo.scarto = 0.0; da_solo = false
@@ -137,13 +141,13 @@ func mostra(nuovo: Dictionary) -> void:
 	elif m.partita.asta != null: scheda = m.partita.asta.casella; di_chi = ""; da_solo = true
 	elif da_solo: scheda = -1; da_solo = false
 	rifai()
-	if m.anima: _voli(m.partita.eventi)
+	if m.anima: _voli(m.partita.eventi); _racconta(m.partita.eventi)
 	_avvisa()
 
 func rifai() -> void:
 	if m.is_empty(): return
 	if velo.visible and vale.is_valid() and not vale.call(): velo.visible = false # nel frattempo è cambiato qualcosa
-	_persone(); _azioni(); _mano(); _carta(); _lato(); _fine()
+	_persone(); _azioni(); _striscia(); _mano(); _carta(); _lato(); _fine(); scambio.aggiorna()
 	if tendina.visible: _riempi_tendina()
 
 ## Le mie proprietà e i miei schei.
@@ -185,6 +189,9 @@ func _input(e: InputEvent) -> void:
 	if visible and velo.visible:
 		if e.is_action_pressed("ui_cancel"): velo.visible = false; get_viewport().set_input_as_handled()
 		return
+	if visible and scambio.visible:
+		if e.is_action_pressed("ui_cancel"): scambio.chiudi(); get_viewport().set_input_as_handled()
+		return
 	if not visible or not (e is InputEventMouseButton) or not e.pressed: return
 	for q in [[tendina, testata], [frasi, reazioni]]: if q[0].visible and not q.any(func(c): return c.get_global_rect().has_point(e.position)): q[0].visible = false
 
@@ -213,6 +220,12 @@ func reazione(id: String, t: String) -> void:
 	if not cartelle.has(id): return
 	_vola(cartelle[id], t, Stile.K, Stile.GIALLO, 2.4)
 
+## Com'è andata a finire con gli scambi.
+func _racconta(eventi: Array) -> void:
+	for e in eventi:
+		if e.tipo == "rifiuto" and e.a == m.tu: main.avviso("%s ha rifiutato il tuo scambio." % _g(e.chi).nome)
+		if e.tipo == "affare":
+			for r in m.partita.registro.slice(-4): if r.testo.begins_with("Affare fatto"): main.avviso(r.testo)
 func _voli(eventi: Array) -> void:
 	var somme := {}
 	for e in eventi: if e.tipo == "soldi": somme[e.chi] = somme.get(e.chi, 0) + e.quanto
@@ -255,16 +268,21 @@ func _azioni() -> void:
 	if s.fase == "finita": _blocco("Vince %s!" % _g(s.vincitore).nome, "Paga da bere.", [Stile.tasto("Classifica", func(): classifica_chiusa = false; _fine(), "Primo")], true); return
 	if s.asta != null: _asta(s.asta, q, io); return
 	for t in s.scambi:
-		if t.a == m.tu:
-			_metti_azioni([_centrato("%s ti propone uno scambio" % _g(t.da).nome, 26, Stile.titoli), _fila([_merce("Ti dà", t.offre), _merce("Vuole", t.chiede)], 34),
-				_fila([_delicato("Accetta", "Verde", "Accettare lo scambio?", "Dai %s. Ricevi %s." % [_elenca(t.chiede), _elenca(t.offre)], "Scambia", {"tipo": "accetta", "scambio": t.id}, func(): return m.partita.scambi.any(func(x): return x.id == t.id)), _tasto("Rifiuta", {"tipo": "rifiutaScambio", "scambio": t.id})])], true)
+		if t.a == m.tu and not rimandati.has(t.id) and s.carta == null:
+			var chi: Dictionary = _g(t.da)
+			var guai: String = "Non hai abbastanza schei per accettare." if t.chiede.soldi > io.soldi else "%s non ha più abbastanza schei." % chi.nome if t.offre.soldi > chi.soldi else ""
+			var accetta := _delicato("Accetta", "Verde", "Accettare lo scambio?", "Dai %s. Ricevi %s." % [_elenca(t.chiede), _elenca(t.offre)], "Scambia", {"tipo": "accetta", "scambio": t.id}, func(): return m.partita.scambi.any(func(x): return x.id == t.id))
+			if guai: accetta.disabled = true
+			else: guai = gruppi_completati(t.da, t.offre.caselle, t.chiede.caselle)
+			_metti_azioni([_centrato("%s ti propone uno scambio" % chi.nome, 26, Stile.titoli), _fila([_merce("Ti dà", t.offre), _merce("Vuole", t.chiede)], 34), _centrato(guai, 17) if guai else null,
+				_fila([accetta, Stile.tasto("Rilancia", func(): scambio.apri(t.da, {"sostituisce": int(t.id), "dai": t.chiede, "prendi": t.offre}), "Button", inviato < 0), _tasto("Rifiuta", {"tipo": "rifiutaScambio", "scambio": t.id}), Stile.tasto("Ci penso", func(): rimandati[t.id] = true; rifai(), "Piano")])], true)
 			return
 	if s.fase == "debito":
 		var d: Dictionary = s.debiti[0]
 		var a: String = _a_chi(d.a) if d.a != null else "alla banca"
 		if not mio: _blocco("%s deve %s" % [_g(d.da).nome, Stile.schei(d.quanto)], "Cerca schei per pagare", []); return
-		if q.salvabile: _blocco("Devi %s %s" % [Stile.schei(d.quanto), a], "Ne hai %d: vendi o ipoteca per %s" % [io.soldi, Stile.schei(d.quanto - io.soldi)], [_delicato("Racimola per me", "Primo", "Racimolare %s?" % Stile.schei(d.quanto - io.soldi), "Il gioco ipoteca le tue proprietà, partendo dalle meno care, e se non basta vende anche gli edifici.", "Racimola", {"tipo": "racimola"}, _indebitato), Stile.tasto("Scelgo io", func(): di_chi = m.tu; scheda = -1; _lato())], true)
-		else: _blocco("Devi %s %s" % [Stile.schei(d.quanto), a], "Neanche vendendo tutto ce la fai.", [_delicato("Dichiara bancarotta", "Primo", "Dichiarare bancarotta?", "Perdi tutto quello che hai e resti a guardare fino alla fine. Non si torna indietro.", "Mi arrendo", {"tipo": "bancarotta"}, _indebitato)], true)
+		if q.salvabile: _blocco("Devi %s %s" % [Stile.schei(d.quanto), a], "Ne hai %d: vendi o ipoteca per %s" % [io.soldi, Stile.schei(d.quanto - io.soldi)], [_delicato("Racimola per me", "Primo", "Racimolare %s?" % Stile.schei(d.quanto - io.soldi), "Il gioco ipoteca le tue proprietà, partendo dalle meno care, e se non basta vende anche gli edifici.", "Racimola", {"tipo": "racimola"}, _indebitato), Stile.tasto("Scelgo io", func(): di_chi = m.tu; scheda = -1; _lato()), _scambia()], true)
+		else: _blocco("Devi %s %s" % [Stile.schei(d.quanto), a], "Neanche vendendo tutto ce la fai.", [_delicato("Dichiara bancarotta", "Primo", "Dichiarare bancarotta?", "Perdi tutto quello che hai e resti a guardare fino alla fine. Non si torna indietro.", "Mi arrendo", {"tipo": "bancarotta"}, _indebitato), _scambia()], true)
 		return
 	if not mio:
 		var cosa: String = {"tira": "È in nebbia e cerca la strada" if cor.nebbia else "Sta per tirare i dadi", "compra": "Pensa se comprare " + _casella(cor.pos).nome, "carta": "Legge la carta", "fine": "Sistema i suoi affari"}.get(s.fase, "")
@@ -274,12 +292,50 @@ func _azioni() -> void:
 	match s.fase:
 		"tira":
 			if io.nebbia: _blocco("Sei in nebbia", "Tentativo %d di %d" % [io.tentativi + 1, regole.tentativiNebbia], [_tasto("Tira: serve un doppio", {"tipo": "tira"}, "Primo"), _tasto("Usa la carta", {"tipo": "usaCarta"}) if q.usaCarta else null, _tasto("Paga " + Stile.schei(regole.uscitaNebbia), {"tipo": "pagaNebbia"}) if q.pagaNebbia else null], true)
-			else: _blocco("Doppio: tocca ancora a te" if s.doppi else "Tocca a te", "Al terzo doppio vai in nebbia" if s.doppi == 2 else "", [_tasto("Tira i dadi", {"tipo": "tira"}, "Primo"), cantieri], true)
+			else: _blocco("Doppio: tocca ancora a te" if s.doppi else "Tocca a te", "Al terzo doppio vai in nebbia" if s.doppi == 2 else "", [_tasto("Tira i dadi", {"tipo": "tira"}, "Primo"), cantieri, _scambia()], true)
 		"compra":
 			if scheda == int(io.pos): azioni.visible = false # i pulsanti sono sulla carta
 			else: _blocco("%s è libera" % _casella(io.pos).nome, "", _compra(), true)
 		"carta": azioni.visible = false # il pulsante sta sulla carta
-		_: _blocco("Hai finito?", "", [_tasto("Passa il turno", {"tipo": "passaTurno"}, "Primo"), cantieri], true)
+		_: _blocco("Hai finito?", "", [_tasto("Passa il turno", {"tipo": "passaTurno"}, "Primo"), cantieri, _scambia()], true)
+# ---------- scambi ----------
+
+func puo_scambiare() -> bool: return not m.is_empty() and m.puoi is Dictionary and m.puoi.get("scambia", false)
+func mia_proposta() -> Dictionary:
+	for t in m.partita.scambi: if t.da == m.tu: return t
+	return {}
+func edificata(i: int) -> bool: # nel gruppo c'è almeno una casetta
+	var g = _casella(i).get("gruppo")
+	return g != null and range(40).any(func(j): return _casella(j).get("gruppo") == g and m.partita.proprieta[str(j)].case > 0)
+## "Scambia", quando c'è almeno una proprietà da mettere sul piatto.
+func _scambia() -> Button:
+	if not puo_scambiare() or not mia_proposta().is_empty() or not m.partita.proprieta.values().any(func(p): return p.di != null): return null
+	return Stile.tasto("Scambia", func(): scambio.apri())
+func _completa(id: String, prende: Array, da: Array) -> Array: # i gruppi che uno si ritrova completi dopo lo scambio
+	var r := []
+	for i in prende:
+		var g = _casella(i).get("gruppo")
+		if g == null or r.has(g): continue
+		if range(40).all(func(j): return _casella(j).get("gruppo") != g or prende.has(j) or m.partita.proprieta[str(j)].di == id and not da.has(j)): r.append(g)
+	return r
+func gruppi_completati(altro: String, ricevo: Array, do: Array) -> String:
+	var nomi := func(l: Array) -> String: return " e ".join(l.map(func(g): return main.dati.gruppi[g].nome.to_lower()))
+	var mio := _completa(m.tu, ricevo, do)
+	var suo := _completa(altro, do, ricevo)
+	return " ".join([("Con questo completi il gruppo %s." % nomi.call(mio)) if mio else "", ("Occhio: %s completa il gruppo %s." % [_g(altro).nome, nomi.call(suo)]) if suo else ""]).strip_edges()
+## Sopra i pulsanti: le proposte a cui devo ancora rispondere e la mia in attesa.
+func _striscia() -> void:
+	Stile.vuota(striscia)
+	var s: Dictionary = m.partita
+	var righe := []
+	var riga := func(t: String, b: Button): b.add_theme_font_override("font", Stile.titoli); righe.append(Stile.riga([Stile.largo(Stile.testo(t, 18)), b], 12))
+	if s.asta == null and s.fase != "finita":
+		for t in s.scambi:
+			if t.a == m.tu and rimandati.has(t.id): riga.call("%s aspetta una risposta allo scambio" % _g(t.da).nome, Stile.tasto("Guarda", func(): rimandati.erase(t.id); rifai(), "Piano"))
+			if t.da == m.tu: riga.call("La tua proposta %s è in attesa" % _a_chi(t.a), _tasto("Ritira", {"tipo": "rifiutaScambio", "scambio": t.id}, "Piano"))
+	striscia.visible = not righe.is_empty()
+	if striscia.visible: striscia.add_child(Stile.colonna(righe, 2)); striscia.reset_size()
+
 func _indebitato() -> bool: return m.partita.fase == "debito" and m.puoi.tocca
 func _senza_aste() -> bool: return m.partita.opzioni.get("senzaAste", false) # manca nelle partite salvate prima
 func _compra() -> Array:
@@ -321,6 +377,7 @@ func _asta(a: Dictionary, q: Dictionary, io: Dictionary) -> void:
 	_metti_azioni(figli, minimo > 0)
 func _process(_dt: float) -> void:
 	azioni.position.y = size.y - 18 - ventaglio.alto - azioni.size.y # sopra il ventaglio, e si sposta con lui
+	striscia.position.y = (azioni.position.y - 10 if azioni.visible else size.y - 18 - ventaglio.alto) - striscia.size.y
 	if barra: barra.value = maxf(0.0, scadenza - Time.get_ticks_msec())
 
 # ---------- carta pescata ----------
@@ -379,8 +436,9 @@ func _lato() -> void:
 	lato.add_child(_contratto(scheda) if scheda >= 0 else _elenco(di_chi)); lato.visible = true; lato.reset_size()
 	await get_tree().process_frame # i testi che vanno a capo sanno quanto sono alti solo dopo un giro
 	lato.reset_size()
-func _chiudi(colore := Stile.K) -> Button:
-	var b := Stile.tasto("×", func(): scheda = -1; di_chi = ""; _lato(), "Piano"); b.add_theme_font_size_override("font_size", 28); b.custom_minimum_size.x = 40
+func _chiudi(colore := Stile.K) -> Button: return _x(func(): scheda = -1; di_chi = ""; _lato(), colore)
+func _x(fai: Callable, colore := Stile.K) -> Button:
+	var b := Stile.tasto("×", fai, "Piano"); b.add_theme_font_size_override("font_size", 28); b.custom_minimum_size.x = 40
 	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, Stile._liscio(Color(colore, 0.16 if st != "normal" else 0.0), 0))
 	for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, colore)
 	return b
@@ -432,6 +490,8 @@ func _contratto(i: int) -> Control:
 		bottoni = _compra()
 		if not m.puoi.compra: bottoni.push_front(Stile.entro(Stile.centrato("Ti mancano %s: ipoteca qualcosa o %s." % [Stile.schei(c.prezzo - _g(m.tu).soldi), "vai avanti" if _senza_aste() else "lasciala all'asta"], 17, Stile.K, null, true), Contratto.INTERO - 30))
 	elif p.di == m.tu: bottoni = _gestione(i)
+	if p.di != null and puo_scambiare() and not edificata(i) and not _g(m.tu).fallito:
+		bottoni.append(Stile.tasto("Scambiala" if p.di == m.tu else "Proponi uno scambio", func(): scambio.apri("" if p.di == m.tu else p.di, {"dai" if p.di == m.tu else "prendi": {"caselle": [i], "soldi": 0, "carte": 0}})))
 	if torna: bottoni.append(Stile.tasto("Tutte le tue" if torna == m.tu else "Tutte le sue", func(): di_chi = torna; scheda = -1; _lato(), "Piano"))
 	tasti = Stile.colonna(bottoni, 7)
 	var tutta := Contratto.intero(main.dati, i, p, m.partita.affitti.get(str(i), 0) if m.partita.affitti.get(str(i)) != null else 0, striscia, sfondo, [tasti] if not bottoni.is_empty() else [])
@@ -459,6 +519,7 @@ func _elenco(id: String) -> Control:
 		bordo.add_child(griglia)
 		var scorri := ScrollContainer.new(); scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scorri.add_child(bordo); figli.append(scorri)
 		var righe := ceili(sue.size() / 2.0); scorri.custom_minimum_size = Vector2(352, minf(560, righe * (224 if id == m.tu else 152)))
+	if id != m.tu and not g.fallito and puo_scambiare(): figli.append(Stile.tasto("Proponi uno scambio", func(): scambio.apri(id), "Primo"))
 	var p := Stile.pannello(Stile.colonna(figli, 8), Stile.CARTA, 18, 20, 18); p.custom_minimum_size.x = 380; return p
 
 # ---------- fine ----------

@@ -13,10 +13,11 @@ func _ready() -> void:
 	cartella = voci[-1]; get_window().mouse_passthrough = true # il mouse vero di chi usa il PC non deve disturbare la prova
 	if OS.get_environment("BASSOPOLI_FRETTA"): Engine.time_scale = float(OS.get_environment("BASSOPOLI_FRETTA"))
 	if voci[0] == "riprendi":
-		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": "prova", "indirizzo": "127.0.0.1:%d" % Ospite.PORTA, "ospite": false, "quando": 0}}; main.menu()
+		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": OS.get_environment("BASSOPOLI_CHI") if OS.get_environment("BASSOPOLI_CHI") else "prova", "indirizzo": "127.0.0.1:%d" % Ospite.PORTA, "ospite": false, "quando": 0}}; main.menu()
 		await _un_po(0.5); _premi(main.schermo, "Riprendi la partita")
 		if voci.size() > 2: # si guarda e basta
 			while not main.partita.visible: await _un_po(0.1)
+			if voci[1] == "SCAD": await _scambi(); get_tree().quit(); return
 			if voci[1] in ["CASE", "DUEP"]: main.partita.di_chi = main.partita.m.tu; main.partita._lato()
 			await _un_po(3.0); print(voci[1], " fps ", Engine.get_frames_per_second()); await _scatta(voci[1])
 			if voci[1] == "CASE": await _mouse()
@@ -54,6 +55,62 @@ func _punta(p: Vector2, clic := false) -> void:
 	var e := InputEventMouseMotion.new(); e.position = p; e.global_position = p; v.push_input(e, true)
 	if clic: for giu in [true, false]: var b := InputEventMouseButton.new(); b.position = p; b.global_position = p; b.button_index = MOUSE_BUTTON_LEFT; b.pressed = giu; v.push_input(b, true); await _un_po(0.05)
 	await _un_po(0.1)
+## Due giocatori veri si scambiano una proprietà passando per ogni pulsante: proposta, "Ci penso", rilancio, accettato, rifiuto, ritiro.
+func _verifica(cosa: String, vero: bool) -> void:
+	print(main.stanza.tu, " ", "bene: " if vero else "MALE: ", cosa)
+func _aspetta(cosa: String, che: Callable) -> void:
+	for k in 160:
+		if che.call(): _verifica(cosa, true); return
+		await _un_po(0.1)
+	_verifica(cosa, false)
+func _tocca_carta(i: int) -> void:
+	for c in _tutti(main.partita.scambio, "PanelContainer"): if c.has_meta("casella") and c.get_meta("casella") == i: await _punta(c.get_global_rect().get_center(), true); return
+	_verifica("trovare la carta %d nella finestra" % i, false)
+func _foto_scambio(nome: String) -> void: await _scatta(main.stanza.tu + "-" + nome)
+func _scambi() -> void:
+	var p: Partita = main.partita
+	var z: Scambio = p.scambio
+	var di := func(i): return p.m.partita.proprieta[str(i)].di
+	var arriva := func(): return p.m.partita.scambi.any(func(t): return t.a == p.m.tu) and not main.occupato
+	var via := func(): return p.m.partita.scambi.is_empty() and not main.occupato
+	await _un_po(2.0)
+	if p.m.tu == "g1":
+		_premi(p.azioni, "Scambia"); await _un_po(0.3)
+		_verifica("finestra aperta e invio spento", z.visible and z.manda.disabled)
+		z.altro = "g2"; z.chiave = ""; z.aggiorna(); await _un_po(0.2)
+		await _tocca_carta(5); await _tocca_carta(9); _premi(z, "+50")
+		await _tocca_carta(6); await _tocca_carta(6)
+		_verifica("proposta composta col mouse: " + z.riassunto.text + " " + z.gruppi.text, z.dai.caselle == [5] and z.dai.soldi == 50 and z.prendi.caselle == [9] and z.gruppi.visible and not z.manda.disabled)
+		await _foto_scambio("compongo"); await _punta(z.manda.get_global_rect().get_center(), true); await _un_po(0.8)
+		_verifica("proposta partita e striscia in vista", not z.visible and p.striscia.visible and p.mia_proposta().get("a") == "g2"); await _foto_scambio("attesa")
+		await _aspetta("arriva il rilancio", arriva); await _foto_scambio("rilancio")
+		_premi(p.azioni, "Accetta"); await _un_po(0.2); _verifica("chiede conferma", p.velo.visible); _premi(p.velo, "Scambia")
+		await _aspetta("scambio fatto", func(): return di.call(9) == "g1" and di.call(5) == "g2" and p._g("g1").soldi == 1300); await _foto_scambio("fatto")
+		await _aspetta("arriva la proposta da rifiutare", arriva); _verifica("vedo la carta nebbia", p.m.partita.scambi[0].chiede.carte == 1)
+		_premi(p.azioni, "Rifiuta"); await _aspetta("rifiutata", via)
+		await _aspetta("arriva la proposta che verrà ritirata", arriva); await _aspetta("ritirata", via)
+		p.apri(37); await _un_po(0.2); _premi(p.lato, "Proponi uno scambio"); await _un_po(0.3)
+		_verifica("dalla carta altrui: già sul piatto", z.altro == "g3" and z.prendi.caselle == [37])
+		var esc := InputEventAction.new(); esc.action = "ui_cancel"; esc.pressed = true; get_viewport().push_input(esc); await _un_po(0.2); _verifica("Esc chiude", not z.visible)
+		_premi(p.lato, "Proponi uno scambio"); await _un_po(0.3); z.campi[0].text = "1200"; z.campi[0].text_changed.emit("1200"); _premi(z, "Manda")
+		await _aspetta("il bot risponde", func(): return p.m.partita.registro.slice(-3).any(func(r): return "Wilma" in r.testo and ("rifiuta" in r.testo or "Affare" in r.testo)))
+		print(p.m.partita.registro.slice(-2).map(func(r): return r.testo))
+	else:
+		await _aspetta("arriva la proposta", arriva); await _foto_scambio("ricevuta")
+		_premi(p.azioni, "Ci penso"); await _un_po(0.3); _verifica("rimandata nella striscia", p.striscia.visible); await _foto_scambio("rimandata")
+		_premi(p.striscia, "Guarda"); await _un_po(0.3); _premi(p.azioni, "Rilancia"); await _un_po(0.3)
+		_verifica("rilancio già compilato", z.visible and z.dai.caselle == [9] and z.prendi.caselle == [5] and z.prendi.soldi == 50)
+		z.campi[1].grab_focus(); z.campi[1].select_all()
+		for n in "200": var e := InputEventKey.new(); e.unicode = n.unicode_at(0); e.keycode = n.unicode_at(0) as Key; e.pressed = true; get_viewport().push_input(e)
+		await _un_po(0.2); _verifica("cifra scritta con la tastiera", z.prendi.soldi == 200); await _foto_scambio("rilancio"); _premi(z, "Manda")
+		await _aspetta("accettato", func(): return di.call(9) == "g1" and p._g("g2").soldi == 1700 and not main.occupato)
+		for giro in 2:
+			p.di_chi = "g1"; p.scheda = -1; p._lato(); await _un_po(0.2)
+			if giro == 0: await _foto_scambio("pannello")
+			_premi(p.lato, "Proponi uno scambio"); await _un_po(0.3); await _tocca_carta(21); _premi(z, "Aggiungi la carta nebbia"); await _un_po(0.2)
+			_verifica("carta nebbia sul piatto", z.prendi.carte == 1); _premi(z, "Manda"); await _un_po(1.5)
+			if giro == 1: _premi(p.striscia, "Ritira")
+			await _aspetta("ritirata" if giro else "rifiutata", via); await _un_po(0.5)
 ## Un provino della telecamera: un fotogramma ogni mezzo secondo, venticinque per foglio.
 func _film() -> void:
 	for f in 4:
@@ -138,6 +195,15 @@ func _gioca() -> void:
 			var i: int = p.m.puoi.costruisci[0] if not main.occupato and not p.m.puoi.costruisci.is_empty() else -1
 			if i >= 0 and p._g(p.m.tu).soldi > 400: p.agisci({"tipo": "costruisci", "casella": i, "case": s.proprieta[str(i)].case}); mosse += 1; continue
 		if mosse == 12: p.apri(39); await _scatta("contratto"); p.apri(-1)
+		if p.scambio.visible: # un piatto a caso: se sta in piedi si manda
+			for q in [[p.scambio.dai, p.m.tu], [p.scambio.prendi, p.scambio.altro]]:
+				var sue: Array = p.scambio._sceglibili(q[1])
+				if not sue.is_empty() and q[0].caselle.is_empty(): q[0].caselle = [sue.pick_random()]
+				if randf() < 0.5: q[0].soldi = mini(randi() % 200, p._g(q[1]).soldi)
+			p.scambio._riepiloga(); print(voci[0], ": scambio ", p.scambio.riassunto.text); mosse += 1
+			if p.scambio.manda.disabled: p.scambio.chiudi()
+			else: p.scambio._manda()
+			continue
 		if p.velo.visible: await _scatta("chiede"); _premi(p.velo, _tutti(p.velo, "Button")[0].text); await _un_po(0.05); continue
 		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button") + (_tutti(p.lato, "Button") if s.fase == "compra" and p.m.puoi.tocca else [])).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica", "Tutte", "×"])
 		if b.is_empty() or p.inviato >= 0: continue
