@@ -75,7 +75,7 @@ func prepara(d: Dictionary, qualita: String) -> void:
 	impronta = _immagine("venduto.png")
 	var f := FileAccess.open("res://dati/dadi.bin", FileAccess.READ)
 	lanci = f.get_var(); f.close()
-	_luci(); _piano(); _plastico(); sfondo = Sfondo.crea(plastico); add_child(sfondo); _mazzi(); _pezzi()
+	_luci(); _piano(); _plastico(); sfondo = Sfondo.crea(); add_child(sfondo); _mazzi(); _pezzi()
 	occhio.fov = 25; occhio.near = 0.2; occhio.far = 200; occhio.attributes = attributi
 	add_child(occhio)
 	metti_qualita(qualita)
@@ -103,11 +103,11 @@ func _luci() -> void:
 	lampada.position = Vector3(7.5, 12.0, 5.5); lampada.light_color = Color("#fff8ee"); lampada.light_energy = 9.0
 	lampada.spot_range = 45; lampada.spot_angle = 48; lampada.spot_attenuation = 1.0; lampada.spot_angle_attenuation = 1.6
 	lampada.light_size = 0.35; lampada.light_specular = 0.5; lampada.shadow_enabled = true; lampada.shadow_bias = 0.02; lampada.shadow_normal_bias = 0.6
-	add_child(lampada); lampada.look_at(Vector3.ZERO, Vector3.FORWARD)
+	lampada.light_cull_mask = 0xFFFFF & ~Sfondo.VERANDA; add_child(lampada); lampada.look_at(Vector3.ZERO, Vector3.FORWARD)
 	sole = DirectionalLight3D.new()
 	sole.light_color = Color("#cfe3ff"); sole.light_energy = 0.2; sole.light_angular_distance = 2.5
 	sole.directional_shadow_max_distance = 60; sole.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	add_child(sole); sole.position = Vector3(-10, 9, -5); sole.look_at(Vector3.ZERO)
+	sole.light_cull_mask = 0xFFFFF & ~Sfondo.VERANDA; add_child(sole); sole.position = Vector3(-10, 9, -5); sole.look_at(Vector3.ZERO)
 
 var livello := "alta"
 func metti_qualita(nome: String) -> void:
@@ -118,7 +118,7 @@ func metti_qualita(nome: String) -> void:
 	amb.ssao_enabled = not bassa; amb.glow_enabled = not bassa
 	amb.ambient_light_energy = 0.3 if alta else 0.42 # senza luce rimbalzata serve un po' più di fondo
 	sole.shadow_enabled = not bassa
-	sfondo.get_node("Sole").shadow_enabled = not bassa
+	sfondo.get_node("Lampada").shadow_enabled = not bassa
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if bassa else Viewport.MSAA_4X
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if bassa else Viewport.SCREEN_SPACE_AA_DISABLED
 	_scala()
@@ -504,7 +504,7 @@ func _regia() -> void:
 
 func _process(dt: float) -> void:
 	tempo += dt
-	if vetrina: voluta = {"mira": Vector3(1.6, 0, 0.6), "dist": 21.0, "alto": 24.0, "giro": -24.0 + sin(tempo * 0.09) * 26.0}
+	if vetrina: voluta = {"mira": Vector3(1.6, 1.3, 0.6), "dist": 14.5, "alto": 15.0, "giro": -24.0 + sin(tempo * 0.09) * 26.0}
 	else: _regia()
 	var k := 1.0 - exp(-dt * 3.2)
 	for q in ["mira", "dist", "alto", "giro"]: _molla(q, voluta[q] + (sin(tempo * 0.35) * voluta.get("orbita", 0.0) if q == "giro" else 0.0) if q != "mira" else voluta.mira, dt, 0.6 if vetrina else calma)
@@ -514,10 +514,12 @@ func _process(dt: float) -> void:
 	var di: float = vista.dist
 	occhio.position = vista.mira + Vector3(sin(gi) * cos(al), sin(al), cos(gi) * cos(al)) * di
 	occhio.look_at(vista.mira)
+	occhio.fov = lerpf(occhio.fov, 42.0 if vetrina else 25.0, 1.0 - exp(-dt * 2.2)) # nel menu si guarda più largo, per vedere la veranda
+	sfondo.get_node("Fuori/Soffitto").visible = occhio.position.y < 8.0
 	if scossa > 0.01: # il colpo del timbro
 		occhio.position += Vector3(sin(tempo * 71.0), sin(tempo * 93.0), 0) * 0.05 * scossa; scossa *= exp(-dt * 9.0)
 	occhio.h_offset = lerpf(occhio.h_offset, 0.0 if vetrina else scarto * di * 0.052, k)
-	attributi.dof_blur_far_enabled = livello == "alta" # il giardino resta sfocato, il tavolo no
+	attributi.dof_blur_far_enabled = livello == "alta" # la veranda resta sfocata, il tavolo no
 	attributi.dof_blur_amount = 0.07; attributi.dof_blur_far_distance = di + (6.0 if vetrina else 9.0); attributi.dof_blur_far_transition = 14.0
 	_muovi_treno(dt); _gira_ruota()
 	if anello.visible:
