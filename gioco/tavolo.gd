@@ -8,6 +8,7 @@ const P := preload("res://pezzi.gd")
 const PANORAMA := {"mira": Vector3(0, 0, 1.75), "dist": 31.0, "alto": 54.0, "giro": 0.0}
 const DADI := Vector3(9.0, -0.42, 2.0) # si tirano sul tavolo, a destra del tabellone
 const MAZZI := {"imprevisti": Vector3(-8.0, -0.42, -1.0), "probabilita": Vector3(-8.0, -0.42, 0.9)}
+const Sfondo := preload("res://sfondo.gd")
 const LIVELLI := ["alta", "media", "bassa"]
 
 var dati: Dictionary # gioco.json
@@ -35,6 +36,7 @@ var tempo := 0.0
 var pedine := {}
 var pos := {}
 var edifici := {}
+var sfondo: Node3D
 var plastico: Node3D # la Bassa in miniatura, costruita da strumenti/plastico.gd
 var monumenti := {} # casella -> il suo edificio nel plastico
 var ruota: Node3D # quella della sagra
@@ -73,7 +75,7 @@ func prepara(d: Dictionary, qualita: String) -> void:
 	impronta = _immagine("venduto.png")
 	var f := FileAccess.open("res://dati/dadi.bin", FileAccess.READ)
 	lanci = f.get_var(); f.close()
-	_luci(); _piano(); _plastico(); _mazzi(); _pezzi()
+	_luci(); _piano(); _plastico(); sfondo = Sfondo.crea(plastico); add_child(sfondo); _mazzi(); _pezzi()
 	occhio.fov = 25; occhio.near = 0.2; occhio.far = 200; occhio.attributes = attributi
 	add_child(occhio)
 	metti_qualita(qualita)
@@ -116,6 +118,7 @@ func metti_qualita(nome: String) -> void:
 	amb.ssao_enabled = not bassa; amb.glow_enabled = not bassa
 	amb.ambient_light_energy = 0.3 if alta else 0.42 # senza luce rimbalzata serve un po' più di fondo
 	sole.shadow_enabled = not bassa
+	sfondo.get_node("Sole").shadow_enabled = not bassa
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if bassa else Viewport.MSAA_4X
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if bassa else Viewport.SCREEN_SPACE_AA_DISABLED
 	_scala()
@@ -128,9 +131,6 @@ func _scala() -> void:
 # ---------- cose ferme ----------
 
 func _piano() -> void:
-	var piano := PlaneMesh.new(); piano.size = Vector2(90, 90)
-	var legno := ShaderMaterial.new(); legno.shader = load("res://legno.gdshader")
-	add_child(P.pezzo(piano, legno, Vector3(0, -0.42, 0)))
 	add_child(P.pezzo(F.scatola(Vector3(12.36, 0.41, 12.36), 0.07, 5), P.mat("legno", Color("#141518")), Vector3(0, -0.215, 0)))
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _immagine("carta.png"); m.roughness = 0.62; m.metallic_specular = 0.22
@@ -517,8 +517,8 @@ func _process(dt: float) -> void:
 	if scossa > 0.01: # il colpo del timbro
 		occhio.position += Vector3(sin(tempo * 71.0), sin(tempo * 93.0), 0) * 0.05 * scossa; scossa *= exp(-dt * 9.0)
 	occhio.h_offset = lerpf(occhio.h_offset, 0.0 if vetrina else scarto * di * 0.052, k)
-	attributi.dof_blur_far_enabled = vetrina and livello == "alta"
-	attributi.dof_blur_amount = 0.07; attributi.dof_blur_far_distance = di * 1.25; attributi.dof_blur_far_transition = di * 0.8
+	attributi.dof_blur_far_enabled = livello == "alta" # il giardino resta sfocato, il tavolo no
+	attributi.dof_blur_amount = 0.07; attributi.dof_blur_far_distance = di + (6.0 if vetrina else 9.0); attributi.dof_blur_far_transition = 14.0
 	_muovi_treno(dt); _gira_ruota()
 	if anello.visible:
 		var id = anello.get_meta("di")
