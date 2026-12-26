@@ -118,29 +118,6 @@ static func sagoma(punti: PackedVector2Array, y0: float, y1: float, smusso: floa
 		tri(st, [in3.call(cima[idx[i]], y1), in3.call(cima[idx[i + 1]], y1), in3.call(cima[idx[i + 2]], y1)], [su, su, su])
 	return _fine(st)
 
-## Un nastro bombato lungo una linea: il fiume.
-static func nastro(p: Array, largo: float, alto: float, y: float) -> ArrayMesh:
-	var st := _inizio()
-	var righe := []
-	var s := 0.0
-	for i in p.size():
-		var t: Vector2 = (p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]).normalized()
-		var l := Vector2(t.y, -t.x)
-		if i > 0: s += p[i].distance_to(p[i - 1])
-		var riga := []
-		for k in 7:
-			var u := k / 6.0
-			var x := u * 2.0 - 1.0
-			var q: Vector2 = p[i] + l * x * largo / 2
-			var n := Vector3(l.x * x * 0.5, 1.0, l.y * x * 0.5).normalized()
-			riga.append([Vector3(q.x, y + alto * (1.0 - x * x), q.y), n, Vector2(u, s)])
-		righe.append(riga)
-	for i in righe.size() - 1:
-		for k in 6:
-			var q := [righe[i][k], righe[i][k + 1], righe[i + 1][k + 1], righe[i + 1][k]]
-			quad(st, q.map(func(e): return e[0]), q.map(func(e): return e[1]), q.map(func(e): return e[2]))
-	return _fine(st)
-
 ## Un bordo rettangolare sottile: evidenzia una casella.
 static func cornice(w: float, d: float, largo: float, alto: float) -> ArrayMesh:
 	var st := _inizio()

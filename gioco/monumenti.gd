@@ -1,5 +1,5 @@
 extends RefCounted
-## Accanto a ogni casella, fuori dal bordo, un modellino che la ricorda: il castello, la villa, la botte…
+## Gli edifici caratteristici della Bassa, uno per casella: il castello, la villa, la cantina… Li mette nel plastico strumenti/plastico.gd.
 ## Ogni modellino sta in circa 0,9 × 0,9, guarda verso +z e poggia su y = 0.
 const F := preload("res://forme.gd")
 const P := preload("res://pezzi.gd")
@@ -7,7 +7,7 @@ const P := preload("res://pezzi.gd")
 static func _crema() -> Material: return P.mat("carta", Color("#fff3dc"))
 static func _pietra() -> Material: return P.mat("carta", Color("#d9c7a3"))
 static func _mattone() -> Material: return P.mat("carta", Color("#d9744a"))
-static func _tegole() -> Material: return P.mat("carta", Color("#e0402a"))
+static func _tegole() -> Material: return P.mat("carta", Color("#d4512f"))
 static func _buio() -> Material: return P.mat("legno", Color("#33251d"))
 static func _legno() -> Material: return P.mat("legno", Color("#a4642e"))
 static func _foglia() -> Material: return P.mat("pelo", Color("#2f9e3f"))
@@ -44,32 +44,21 @@ static func _botte(x: float, y: float, z: float, l: float, r: float) -> Node3D: 
 	var g := P.gruppo([P.pezzo(F.tornio([Vector2(0.0001, -l / 2), Vector2(r * 0.82, -l / 2), Vector2(r, -l * 0.15), Vector2(r, l * 0.15), Vector2(r * 0.82, l / 2), Vector2(0.0001, l / 2)], 24), _legno())])
 	for q in [-0.33, 0.33]: g.add_child(P.pezzo(F.disco(r * 0.98, 0.022, 0.004, 24), _ferro(), Vector3(0, q * l, 0)))
 	g.rotation.x = PI / 2; g.position = Vector3(x, y + r, z); return g
-static func _colle(alto: float) -> Array:
-	var g := []
-	for k in 3: g.append(_c(0.42 - k * 0.1, alto / 3 + 0.005, 0, alto / 3 * k, 0, P.mat("carta", Color(["#7cc653", "#63b545", "#4da33a"][k])), 0.38 - k * 0.1))
-	return g
 static func _chiesa(muro: Material, campanile: float) -> Array:
 	return [_b(0.36, 0.34, 0.5, -0.1, 0, 0, muro), _tetto(0.56, 0.17, 0.42, -0.1, 0.35, 0, _tegole(), PI / 2), _arco(0.1, 0.18, -0.1, 0, 0.255), _occhio(0.045, -0.1, 0.29, 0.255, _luce()),
 		_b(0.17, campanile, 0.17, 0.25, 0, -0.08, muro), _arco(0.07, 0.12, 0.25, campanile - 0.17, 0.008), _b(0.21, 0.03, 0.21, 0.25, campanile, -0.08, _crema()), _c(0.13, 0.2, 0.25, campanile + 0.03, -0.08, _tegole(), 0.0, 4), P.pezzo(P.palla(0.022), _oro(), Vector3(0.25, campanile + 0.24, -0.08))]
 static func _stazione(tinta: String) -> Array:
-	var g := [_b(0.82, 0.3, 0.3, 0, 0.04, -0.12, P.mat("carta", Color(tinta))), _tetto(0.88, 0.13, 0.38, 0, 0.35, -0.12, _tegole()), _b(0.88, 0.04, 0.8, 0, 0, 0, _pietra()), _b(0.8, 0.02, 0.2, 0, 0.25, 0.1, _smalto("#0f2742")),
+	var g := [_b(0.82, 0.3, 0.3, 0, 0.04, -0.12, P.mat("carta", Color(tinta))), _tetto(0.88, 0.13, 0.38, 0, 0.35, -0.12, _tegole()), _b(0.88, 0.04, 0.5, 0, 0, -0.02, _pietra()), _b(0.8, 0.02, 0.2, 0, 0.25, 0.1, _smalto("#0f2742")),
 		_occhio(0.065, 0, 0.41, 0.075, P.mat("carta", P.CARTA)), P.asta(Vector3(0, 0.41, 0.09), Vector3(0, 0.45, 0.09), 0.006, _buio()), P.asta(Vector3(0, 0.41, 0.09), Vector3(0.03, 0.41, 0.09), 0.006, _buio())]
 	for x in [-0.28, 0.0, 0.28]: g.append(_arco(0.11, 0.18, x, 0.04, 0.035))
 	for x in [-0.37, 0.37]: g.append(_c(0.014, 0.23, x, 0.04, 0.18, _smalto("#0f2742")))
-	for z in [0.27, 0.37]: g.append(_b(0.9, 0.025, 0.018, 0, 0.055, z, _ferro()))
-	for k in 7: g.append(_b(0.04, 0.02, 0.17, (k - 3) * 0.13, 0.04, 0.32, _buio()))
 	return g
-static func _cartello(figli: Array) -> Array: return [_c(0.13, 0.03, 0, 0, 0, _smalto("#0f2742")), _c(0.022, 0.3, 0, 0, 0, _ferro())] + figli
-static func _stella(r: float) -> PackedVector2Array:
-	var p := PackedVector2Array()
-	for k in 12: p.append(Vector2.from_angle(k * PI / 6 + PI / 2) * (r if k % 2 == 0 else r * 0.52))
-	return p
+static func _finestre(n: int, passo: float, y: float, z: float) -> Array: return range(n).map(func(k): return _b(0.05, 0.08, 0.02, (k - (n - 1) / 2.0) * passo, y, z, _buio()))
+static func _sede(w: float, h: float, d: float, muro: Material) -> Array: return [_b(w, h, d, 0, 0, -0.12, muro), _tetto(w + 0.06, 0.12, d + 0.08, 0, h + 0.01, -0.12, _tegole()), _arco(0.13, 0.2, 0, 0, d / 2 - 0.115)]
 
 static func _di(c: Dictionary) -> Array:
 	var g := []
 	match c.tipo:
-		"imprevisti": return [_c(0.2, 0.05, 0, 0, 0, _smalto("#0f2742")), _uovo(Vector3.ONE * 0.095, Vector3(0, 0.14, 0), _smalto("#f7941d")), _c(0.055, 0.44, 0, 0.27, 0, _smalto("#f7941d"), 0.115)]
-		"probabilita": return [_c(0.2, 0.05, 0, 0, 0, _smalto("#0f2742")), _c(0.025, 0.16, 0, 0.05, 0, _oro()), P.pezzo(F.sagoma(_stella(0.3), -0.05, 0.05, 0.015), _smalto("#35b4f0"), Vector3(0, 0.44, 0), Vector3(PI / 2, 0, 0))]
 		"stazione": return _stazione({"Stazione di Montagnana": "#ffd98a", "Stazione di Este": "#f7b58c", "Stazione di Monselice": "#fff3dc"}.get(c.nome, "#ffe9b8"))
 		"societa":
 			if c.nome.contains("acqua"): # la torre dell'acquedotto
@@ -82,14 +71,6 @@ static func _di(c: Dictionary) -> Array:
 			for q in [[0.56, 0.28], [0.7, 0.2]]:
 				g.append(_b(q[1] * 2, 0.022, 0.03, 0, q[0], 0, _ferro()))
 				for s in [-1.0, 1.0]: g.append(_uovo(Vector3(0.028, 0.045, 0.028), Vector3(s * q[1] * 0.92, q[0] - 0.04, 0), _luce()))
-			return g
-		"via": # l'arco della partenza
-			for x in [-0.36, 0.36]: g.append(_c(0.035, 0.66, x, 0, 0, P.mat("carta", P.CARTA))); g.append(P.pezzo(P.palla(0.05), _oro(), Vector3(x, 0.7, 0)))
-			var f := PackedVector2Array([Vector2(-0.27, 0), Vector2(-0.08, -0.12), Vector2(-0.08, -0.045), Vector2(0.27, -0.045), Vector2(0.27, 0.045), Vector2(-0.08, 0.045), Vector2(-0.08, 0.12)])
-			return g + [_b(0.76, 0.3, 0.05, 0, 0.36, 0, _smalto("#ffffff")), P.pezzo(F.sagoma(f, 0.0, 0.04, 0.008), _smalto("#e4131f"), Vector3(0, 0.51, 0.02), Vector3(PI / 2, 0, 0))]
-		"prigione": # un lampione che non serve a niente, in mezzo al caìgo
-			g = [_c(0.06, 0.04, 0, 0, 0, _smalto("#0f2742")), _c(0.02, 0.68, 0, 0, 0, _smalto("#0f2742")), _uovo(Vector3.ONE * 0.075, Vector3(0, 0.74, 0), _luce()), _c(0.1, 0.05, 0, 0.79, 0, _smalto("#0f2742"), 0.02)]
-			for q in [[-0.24, 0.13, 0.1, 0.17], [-0.05, 0.12, 0.2, 0.15], [0.2, 0.14, 0.08, 0.18], [0.02, 0.2, -0.12, 0.2], [0.33, 0.1, 0.2, 0.11], [-0.36, 0.1, -0.05, 0.12], [0.2, 0.42, 0.0, 0.1], [0.3, 0.4, 0.04, 0.08]]: g.append(_uovo(Vector3(q[3], q[3] * 0.72, q[3]), Vector3(q[0], q[1], q[2]), P.mat("carta", Color("#eef4f7"))))
 			return g
 		"parcheggio": # il tavolino del bar e il cartello
 			for k in 8: g.append(P.pezzo(F.sagoma(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(k * PI / 4) * 0.34, Vector2.from_angle((k + 1) * PI / 4) * 0.34]), 0.0, 0.03, 0.002), P.mat("carta", P.CARTA) if k % 2 else _smalto("#ffd400"), Vector3(-0.13, 0.62 - 0.0, 0)))
@@ -104,48 +85,58 @@ static func _di(c: Dictionary) -> Array:
 				g = [_b(0.8, 0.17, 0.36, 0, 0.09, 0, _smalto("#e4131f")), _b(0.5, 0.16, 0.32, -0.06, 0.25, 0, _smalto("#e4131f")), _b(0.44, 0.1, 0.33, -0.06, 0.28, 0, P.mat("smalto", Color("#1b2b3a"))), _b(0.04, 0.1, 0.335, -0.06, 0.28, 0, _smalto("#e4131f")), _b(0.03, 0.05, 0.08, 0.395, 0.16, 0.11, _luce()), _b(0.03, 0.05, 0.08, 0.395, 0.16, -0.11, _luce()), _b(0.42, 0.018, 0.02, -0.06, 0.42, 0.12, _ferro()), _b(0.42, 0.018, 0.02, -0.06, 0.42, -0.12, _ferro())]
 				for x in [-0.25, 0.25]: for z in [-0.17, 0.17]: g.append(P.ruota(0.095, 0.07, Vector3(x, 0.095, z)))
 				return g
-			var blu := _smalto("#3f86c6")
-			return [_c(0.3, 0.03, 0, 0, 0.05, P.mat("smalto", P.CARTA), 0.42), _uovo(Vector3(0.26, 0.07, 0.1), Vector3(-0.03, 0.1, 0.05), blu), _uovo(Vector3(0.2, 0.05, 0.085), Vector3(-0.03, 0.12, 0.08), P.mat("smalto", Color("#d8e8f2"))), P.pezzo(F.sagoma(PackedVector2Array([Vector2(0, 0), Vector2(0.15, -0.12), Vector2(0.11, 0), Vector2(0.15, 0.12)]), 0.0, 0.03, 0.005), blu, Vector3(0.2, 0.09, 0.05)),
-				P.pezzo(P.palla(0.022), P.mat("smalto", P.K), Vector3(-0.2, 0.145, 0.1)), P.pezzo(F.disco(0.085, 0.025, 0.004, 20), _smalto("#ffd400"), Vector3(0.05, 0.07, 0.29), Vector3(0.4, 0, 0)), _c(0.05, 0.24, 0.3, 0, -0.3, _smalto("#173a22")), _c(0.018, 0.14, 0.3, 0.27, -0.3, _smalto("#173a22")), _c(0.05, 0.03, 0.3, 0.24, -0.3, _smalto("#173a22"), 0.018)]
+			# il casone da pesca con la rete a bilancia, su palafitte
+			for x in [-0.2, 0.2]: for z in [-0.12, 0.16]: g.append(_b(0.035, 0.34, 0.035, x, -0.18, z, _buio()))
+			g += [_b(0.56, 0.03, 0.5, 0, 0.14, 0.04, _legno()), _b(0.36, 0.22, 0.26, -0.04, 0.17, -0.04, _smalto("#3f86c6")), _tetto(0.42, 0.1, 0.34, -0.04, 0.4, -0.04, _tegole()), _b(0.08, 0.15, 0.02, -0.1, 0.17, 0.095, _buio()), _b(0.07, 0.07, 0.02, 0.04, 0.25, 0.095, _luce()), _b(0.1, 0.03, 0.4, 0.0, 0.14, -0.38, _legno())]
+			var cima := Vector3(0.1, 0.62, 0.62)
+			for x in [-0.16, 0.2]: g.append(P.asta(Vector3(x, 0.17, 0.26), cima, 0.011, _legno()))
+			for q in [[-0.24, 0.38], [0.44, 0.38], [0.44, 0.92], [-0.24, 0.92]]: g.append(P.asta(cima, Vector3(q[0], 0.2, q[1]), 0.007, _legno()))
+			for k in 6: var t := k / 5.0; g.append(P.asta(Vector3(-0.24 + 0.68 * t, 0.2 - sin(t * PI) * 0.03, 0.38), Vector3(-0.24 + 0.68 * t, 0.2 - sin(t * PI) * 0.03, 0.92), 0.0035, _ferro())); g.append(P.asta(Vector3(-0.24, 0.2 - sin(t * PI) * 0.03, 0.38 + 0.54 * t), Vector3(0.44, 0.2 - sin(t * PI) * 0.03, 0.38 + 0.54 * t), 0.0035, _ferro()))
+			return g
 	match c.nome:
 		"Masi": # la barca sull'Adige
 			var scafo := PackedVector2Array([Vector2(-0.36, 0), Vector2(-0.24, -0.12), Vector2(0.2, -0.13), Vector2(0.32, -0.08), Vector2(0.32, 0.08), Vector2(0.2, 0.13), Vector2(-0.24, 0.12)])
-			return [_c(0.44, 0.03, 0, 0, 0, _smalto("#2f86d6")), P.pezzo(F.sagoma(scafo, 0.02, 0.15, 0.02), _smalto("#7a3f1c"), Vector3.ZERO), P.pezzo(F.sagoma(PackedVector2Array(Array(scafo).map(func(p): return p * 0.8)), 0.14, 0.155, 0.002), P.mat("legno", Color("#d59a5c"))), _b(0.05, 0.03, 0.22, 0.02, 0.155, 0, _legno()), _c(0.014, 0.62, -0.06, 0.1, 0, _legno()), P.pezzo(F.sagoma(PackedVector2Array([Vector2(0, -0.5), Vector2(0.3, -0.06), Vector2(0, -0.02)]), -0.008, 0.008, 0.002), P.mat("carta", P.CARTA), Vector3(-0.04, 0.19, 0), Vector3(PI / 2, 0, 0)), P.asta(Vector3(0.1, 0.17, 0.1), Vector3(0.34, 0.04, 0.3), 0.012, _legno())]
+			return [P.pezzo(F.sagoma(scafo, 0.02, 0.15, 0.02), _smalto("#7a3f1c"), Vector3.ZERO), P.pezzo(F.sagoma(PackedVector2Array(Array(scafo).map(func(p): return p * 0.8)), 0.14, 0.155, 0.002), P.mat("legno", Color("#d59a5c"))), _b(0.05, 0.03, 0.22, 0.02, 0.155, 0, _legno()), _c(0.014, 0.62, -0.06, 0.1, 0, _legno()), P.pezzo(F.sagoma(PackedVector2Array([Vector2(0, -0.5), Vector2(0.3, -0.06), Vector2(0, -0.02)]), -0.008, 0.008, 0.002), P.mat("carta", P.CARTA), Vector3(-0.04, 0.19, 0), Vector3(PI / 2, 0, 0)), P.asta(Vector3(0.1, 0.17, 0.1), Vector3(0.34, 0.04, 0.3), 0.012, _legno())]
 		"Castelbaldo": # la torre del castello che non c'è più
 			g = [_c(0.19, 0.6, -0.08, 0, -0.05, _mattone(), 0.17), _c(0.21, 0.07, -0.08, 0.6, -0.05, _mattone()), _arco(0.1, 0.17, -0.08, 0, 0.135), _arco(0.05, 0.1, -0.08, 0.36, 0.125), _b(0.3, 0.16, 0.1, 0.27, 0, 0, _mattone()), _b(0.12, 0.09, 0.1, 0.17, 0.16, 0, _mattone())]
 			for k in 8: g.append(_b(0.07, 0.07, 0.04, -0.08 + sin(k * PI / 4) * 0.18, 0.67, -0.05 + cos(k * PI / 4) * 0.18, _mattone(), k * PI / 4))
 			return g
-		"Merlara": return [_botte(-0.17, 0, 0, 0.42, 0.16), _botte(0.17, 0, 0, 0.42, 0.16), _botte(0, 0.28, 0, 0.42, 0.16)] + _uva(0.33, 0.62, 0.05, 0.038, _smalto("#7b2a8f")) + [_uovo(Vector3(0.1, 0.02, 0.07), Vector3(0.32, 0.67, 0.05), _foglia())]
-		"Urbana": # il prosciutto sul tagliere
-			return [_b(0.7, 0.05, 0.4, 0, 0, 0, _legno()), _uovo(Vector3(0.24, 0.17, 0.15), Vector3(-0.08, 0.21, 0), _smalto("#b5432f")), _uovo(Vector3(0.12, 0.08, 0.075), Vector3(0.15, 0.27, 0), _smalto("#c65a3c"), Vector3(0, 0, 0.4)), P.asta(Vector3(0.2, 0.3, 0), Vector3(0.36, 0.38, 0), 0.026, P.mat("smalto", P.CARTA)), P.pezzo(P.palla(0.04), P.mat("smalto", P.CARTA), Vector3(0.37, 0.385, 0)), _uovo(Vector3(0.12, 0.12, 0.03), Vector3(-0.12, 0.21, 0.135), P.mat("smalto", Color("#f3a49a"))), _uovo(Vector3(0.03, 0.03, 0.02), Vector3(-0.12, 0.21, 0.165), P.mat("smalto", P.CARTA))]
-		"Casale di Scodosia": # il paese dei mobilieri
-			for q in [[-0.17, 0.17], [0.17, 0.17]]: g.append(_c(0.022, 0.3, q[0], 0, q[1], _legno(), 0.03))
-			for x in [-0.17, 0.17]: g.append(_b(0.045, 0.8, 0.045, x, 0, -0.15, _legno())); g.append(P.pezzo(P.palla(0.034), _oro(), Vector3(x, 0.82, -0.15)))
-			for y in [0.48, 0.6, 0.71]: g.append(_b(0.32, 0.06, 0.025, 0, y, -0.15, _legno()))
-			return g + [_b(0.42, 0.04, 0.42, 0, 0.3, 0.01, _legno()), _b(0.36, 0.05, 0.35, 0, 0.335, 0.01, _smalto("#c8141c"))]
-		"Asigliano Veneto": # le pannocchie
-			for q in [[-0.2, -0.35, 0.05], [0.02, 0.0, -0.02], [0.23, 0.35, 0.06]]:
-				g.append(_uovo(Vector3(0.085, 0.27, 0.085), Vector3(q[0], 0.42, q[2]), _smalto("#ffc21f"), Vector3(0, 0, -q[1] * 0.6)))
-				for s in [-1.0, 1.0]: g.append(_uovo(Vector3(0.055, 0.24, 0.08), Vector3(q[0] * 0.8 + s * 0.075, 0.27, q[2]), _foglia(), Vector3(0, 0, -q[1] * 0.6 - s * 0.3)))
-				g.append(_c(0.02, 0.16, q[0] * 0.8, 0, q[2], _foglia()))
+		"Merlara": # la cantina, con le botti davanti
+			return _sede(0.8, 0.3, 0.3, _crema()) + [_botte(-0.29, 0, 0.17, 0.24, 0.1), _botte(-0.08, 0, 0.2, 0.24, 0.1), _botte(-0.185, 0.175, 0.185, 0.24, 0.1), _c(0.02, 0.5, 0.33, 0, 0.17, _legno())] + _uva(0.33, 0.44, 0.2, 0.035, _smalto("#7b2a8f")) + [_uovo(Vector3(0.1, 0.02, 0.07), Vector3(0.33, 0.5, 0.18), _foglia())] + _finestre(2, 0.5, 0.17, 0.035)
+		"Urbana": # il prosciuttificio, con l'insegna sul tetto
+			return [_b(0.8, 0.26, 0.42, 0, 0, -0.08, P.mat("carta", Color("#ffd9c4"))), _b(0.84, 0.035, 0.46, 0, 0.26, -0.08, _smalto("#c8141c")), _b(0.2, 0.16, 0.02, -0.2, 0, 0.135, _ferro()), _b(0.1, 0.17, 0.02, 0.1, 0, 0.135, _buio()), _b(0.12, 0.08, 0.02, 0.28, 0.1, 0.135, _buio()), _uovo(Vector3(0.2, 0.14, 0.12), Vector3(-0.08, 0.43, -0.08), _smalto("#b5432f")), _uovo(Vector3(0.1, 0.065, 0.06), Vector3(0.12, 0.48, -0.08), _smalto("#c65a3c"), Vector3(0, 0, 0.4)), P.asta(Vector3(0.17, 0.5, -0.08), Vector3(0.3, 0.57, -0.08), 0.022, P.mat("smalto", P.CARTA)), P.pezzo(P.palla(0.034), P.mat("smalto", P.CARTA), Vector3(0.31, 0.575, -0.08)), _uovo(Vector3(0.1, 0.1, 0.03), Vector3(-0.11, 0.43, 0.03), P.mat("smalto", Color("#f3a49a"))), _uovo(Vector3(0.026, 0.026, 0.02), Vector3(-0.11, 0.43, 0.055), P.mat("smalto", P.CARTA))]
+		"Casale di Scodosia": # il mobilificio, con la sedia gigante
+			g = [_b(0.5, 0.3, 0.42, 0.18, 0, -0.1, P.mat("carta", Color("#f4ead6"))), _b(0.54, 0.06, 0.46, 0.18, 0.3, -0.1, _smalto("#0f2742")), _b(0.4, 0.15, 0.02, 0.18, 0.03, 0.115, P.mat("smalto", Color("#8fc4de"))), _b(0.02, 0.15, 0.03, 0.18, 0.03, 0.118, _ferro())]
+			for q in [[-0.36, 0.2], [-0.16, 0.2]]: g.append(_c(0.014, 0.2, q[0], 0, q[1], _legno(), 0.018))
+			for x in [-0.36, -0.16]: g.append(_b(0.028, 0.5, 0.028, x, 0, 0.0, _legno())); g.append(P.pezzo(P.palla(0.022), _oro(), Vector3(x, 0.515, 0.0)))
+			for y in [0.3, 0.37, 0.44]: g.append(_b(0.19, 0.036, 0.016, -0.26, y, 0.0, _legno()))
+			return g + [_b(0.26, 0.025, 0.26, -0.26, 0.19, 0.1, _legno()), _b(0.22, 0.03, 0.22, -0.26, 0.21, 0.1, _smalto("#c8141c"))]
+		"Asigliano Veneto": # la corte dove si secca il mais
+			g = [_b(0.46, 0.26, 0.26, 0.16, 0, -0.18, _mattone()), _tetto(0.52, 0.13, 0.34, 0.16, 0.27, -0.18, _tegole()), _arco(0.12, 0.19, 0.08, 0, -0.045), _arco(0.12, 0.19, 0.25, 0, -0.045)]
+			for q in [[-0.3, -0.2, 0.05], [-0.14, 0.0, 0.16], [0.04, 0.2, 0.22]]:
+				g.append(_uovo(Vector3(0.06, 0.19, 0.06), Vector3(q[0], 0.3, q[2]), _smalto("#ffc21f"), Vector3(0, 0, -q[1] * 0.6)))
+				for s in [-1.0, 1.0]: g.append(_uovo(Vector3(0.04, 0.17, 0.055), Vector3(q[0] + s * 0.05, 0.19, q[2]), _foglia(), Vector3(0, 0, -q[1] * 0.6 - s * 0.3)))
+				g.append(_c(0.015, 0.12, q[0], 0, q[2], _foglia()))
 			return g
 		"Orgiano": # la villa con le barchesse
 			g = [_b(0.34, 0.42, 0.3, 0, 0, -0.08, _crema()), _tetto(0.36, 0.13, 0.38, 0, 0.43, -0.08, _tegole()), _b(0.86, 0.2, 0.2, 0, 0, -0.1, P.mat("carta", Color("#ffe0a8"))), _tetto(0.9, 0.09, 0.27, 0, 0.21, -0.1, _tegole()), _arco(0.09, 0.17, 0, 0, 0.08)]
 			for k in 6: g.append(_arco(0.07, 0.13, [-0.37, -0.29, -0.21, 0.21, 0.29, 0.37][k], 0, 0.005))
 			for x in [-0.1, 0.0, 0.1]: g.append(_b(0.05, 0.08, 0.02, x, 0.28, 0.075, _buio()))
 			return g + [_cipresso(-0.33, 0, 0.22, 0.4), _cipresso(0.33, 0, 0.22, 0.4)]
-		"Sossano": # le balle di fieno
-			for q in [[-0.17, 0.15, 0.1], [0.19, 0.15, 0.05], [0.0, 0.41, 0.05]]:
-				g.append(P.pezzo(F.disco(0.155, 0.28, 0.02, 24), P.mat("carta", Color("#f0c64a")), Vector3(q[0], q[1], q[2]), Vector3(PI / 2, 0, 0)))
-				for r in [0.11, 0.05]: g.append(P.pezzo(F.disco(r, 0.29 + (0.11 - r) * 0.2, 0.002, 20), P.mat("carta", Color("#c99a2a") if r > 0.1 else Color("#f0c64a")), Vector3(q[0], q[1], q[2]), Vector3(PI / 2, 0, 0)))
-			return g + [P.asta(Vector3(0.36, 0, 0.12), Vector3(0.3, 0.66, -0.02), 0.013, _legno())]
+		"Sossano": # il fienile con le balle
+			g = [_b(0.5, 0.2, 0.3, 0.14, 0.2, -0.14, _mattone()), _tetto(0.58, 0.15, 0.4, 0.14, 0.41, -0.14, _tegole()), _b(0.48, 0.2, 0.1, 0.14, 0, -0.24, _buio())]
+			for x in [-0.09, 0.14, 0.37]: g.append(_b(0.05, 0.2, 0.05, x, 0, -0.015, _mattone()))
+			for q in [[-0.3, 0.11, 0.08], [-0.05, 0.11, 0.2], [-0.18, 0.3, 0.13], [0.03, 0.09, -0.1], [0.26, 0.09, -0.1]]:
+				var r0 := 0.11 if q[2] > 0 else 0.09
+				g.append(P.pezzo(F.disco(r0, 0.2, 0.015, 24), P.mat("carta", Color("#f0c64a")), Vector3(q[0], q[1], q[2]), Vector3(PI / 2, 0, 0)))
+				g.append(P.pezzo(F.disco(r0 * 0.6, 0.206, 0.002, 20), P.mat("carta", Color("#c99a2a")), Vector3(q[0], q[1], q[2]), Vector3(PI / 2, 0, 0)))
+			return g
 		"Agugliaro": # villa Saraceno: tre archi sotto il timpano
 			g = [_b(0.76, 0.38, 0.36, 0, 0.04, -0.08, _crema()), _b(0.86, 0.04, 0.6, 0, 0, 0, _pietra()), _tetto(0.8, 0.17, 0.44, 0, 0.43, -0.08, _tegole()), _tetto(0.12, 0.13, 0.36, 0, 0.42, 0.1, _crema(), PI / 2), _b(0.3, 0.02, 0.14, 0, 0.04, 0.17, _pietra())]
 			for x in [-0.1, 0.0, 0.1]: g.append(_arco(0.07, 0.25, x, 0.06, 0.105))
 			for x in [-0.27, 0.27]: g.append(_b(0.07, 0.12, 0.02, x, 0.15, 0.105, _buio())); g.append(_b(0.07, 0.05, 0.02, x, 0.33, 0.105, _buio()))
 			return g
 		"Campiglia dei Berici": # i filari
-			g = [_c(0.43, 0.05, 0, 0, 0, _prato())]
 			for z in [-0.2, 0.0, 0.2]:
 				for x in [-0.28, 0.0, 0.28]: g.append(_b(0.025, 0.36, 0.025, x, 0.04, z, _legno()))
 				g.append(_uovo(Vector3(0.32, 0.075, 0.055), Vector3(0, 0.36, z), _foglia()))
@@ -162,10 +153,12 @@ static func _di(c: Dictionary) -> Array:
 			g = _chiesa(_crema(), 0.55) + [_b(0.44, 0.03, 0.16, -0.1, 0.2, 0.32, _tegole())]
 			for x in [-0.28, -0.16, -0.04, 0.08]: g.append(_c(0.016, 0.2, x, 0, 0.38, _pietra()))
 			return g
-		"Conselve": # un grappolo grande così
-			return [_c(0.2, 0.04, 0, 0, 0, _legno()), _b(0.035, 0.84, 0.035, -0.2, 0.0, -0.05, _legno()), _b(0.36, 0.03, 0.03, -0.04, 0.8, -0.05, _legno())] + _uva(0.03, 0.62, 0, 0.075, _smalto("#5d2391")) + [_c(0.014, 0.14, 0.03, 0.66, 0, _foglia()), _uovo(Vector3(0.14, 0.03, 0.1), Vector3(0.12, 0.75, 0.03), _foglia(), Vector3(0.5, 0, -0.3)), _uovo(Vector3(0.12, 0.03, 0.09), Vector3(-0.07, 0.75, 0.04), _foglia(), Vector3(0.5, 0, 0.3))]
+		"Conselve": # la cantina sociale: i serbatoi e il grappolo grande così
+			g = [_b(0.5, 0.26, 0.3, 0.16, 0, -0.16, _crema()), _tetto(0.56, 0.12, 0.38, 0.16, 0.27, -0.16, _tegole()), _arco(0.13, 0.2, 0.16, 0, 0.0)]
+			for x in [-0.36, -0.2]: g += [_c(0.075, 0.36, x, 0, -0.2, _ferro()), _c(0.08, 0.05, x, 0.36, -0.2, _ferro(), 0.0)]
+			return g + [_c(0.02, 0.5, -0.2, 0, 0.14, _legno()), _b(0.22, 0.02, 0.02, -0.12, 0.49, 0.14, _legno())] + _uva(-0.08, 0.38, 0.14, 0.045, _smalto("#5d2391")) + [_uovo(Vector3(0.1, 0.02, 0.07), Vector3(-0.06, 0.46, 0.15), _foglia(), Vector3(0.4, 0, -0.2))]
 		"Barbarano Mossano": # un mulino della valle dei mulini
-			g = [_b(0.42, 0.42, 0.4, -0.14, 0, -0.05, _pietra()), _tetto(0.48, 0.19, 0.5, -0.14, 0.43, -0.05, _tegole()), _arco(0.11, 0.2, -0.2, 0, 0.155), _b(0.07, 0.08, 0.02, -0.04, 0.25, 0.155, _luce()), _b(0.86, 0.03, 0.24, 0, 0, 0.29, _smalto("#2f86d6"))]
+			g = [_b(0.42, 0.42, 0.4, -0.14, 0, -0.05, _pietra()), _tetto(0.48, 0.19, 0.5, -0.14, 0.43, -0.05, _tegole()), _arco(0.11, 0.2, -0.2, 0, 0.155), _b(0.07, 0.08, 0.02, -0.04, 0.25, 0.155, _luce())]
 			var ruota := P.gruppo([P.pezzo(F.disco(0.04, 0.16, 0.005, 14), _buio())])
 			for k in 10: var a := k * TAU / 10; ruota.add_child(P.pezzo(F.scatola(Vector3(0.022, 0.12, 0.24), 0.004, 1), _legno(), Vector3(cos(a), 0, sin(a)) * 0.13, Vector3(0, -a + PI / 2, 0))); ruota.add_child(P.pezzo(F.scatola(Vector3(0.09, 0.14, 0.02), 0.004, 1), _legno(), Vector3(cos(a), 0, sin(a)) * 0.24, Vector3(0, -a, 0)))
 			ruota.position = Vector3(0.16, 0.28, 0.25); ruota.rotation.x = PI / 2; g.append(ruota)
@@ -184,22 +177,22 @@ static func _di(c: Dictionary) -> Array:
 		"Montagnana": # le mura
 			g = _merlata(0.8, 0.26, 0.1, 0, 0, 0, _mattone()) + [_arco(0.15, 0.22, 0, 0, 0.055)]
 			for x in [-0.34, 0.34]: g += _merlata(0.2, 0.44, 0.2, x, 0, 0, _mattone())
-			return g + _merlata(0.22, 0.62, 0.2, 0.0, 0, -0.14, _mattone()) + [_uovo(Vector3(0.42, 0.02, 0.13), Vector3(0, 0.005, 0.24), _prato())]
+			return g + _merlata(0.22, 0.62, 0.2, 0.0, 0, -0.14, _mattone())
 		"Monselice": # il mastio in cima alla rocca
-			return _colle(0.36) + _merlata(0.2, 0.34, 0.2, 0, 0.34, -0.02, _pietra()) + [_arco(0.06, 0.12, 0, 0.36, 0.085), _b(0.13, 0.07, 0.1, 0.24, 0.12, 0.2, _crema()), _tetto(0.15, 0.05, 0.13, 0.24, 0.19, 0.2, _tegole()), _cipresso(-0.24, 0.12, 0.17, 0.22), _cipresso(-0.31, 0.1, 0.02, 0.2)]
+			return _merlata(0.22, 0.4, 0.22, 0, 0, -0.03, _pietra()) + _merlata(0.42, 0.12, 0.06, 0, 0, 0.14, _pietra()) + [_arco(0.07, 0.13, 0, 0.0, 0.175), _arco(0.05, 0.09, 0, 0.24, 0.085)]
 		"Este": # il castello carrarese
 			g = _merlata(0.84, 0.2, 0.08, 0, 0, 0.16, _mattone()) + _merlata(0.26, 0.5, 0.24, 0, 0, -0.14, _mattone()) + [_arco(0.14, 0.17, 0, 0, 0.205), _arco(0.06, 0.12, 0, 0.32, -0.015), _uovo(Vector3(0.4, 0.05, 0.16), Vector3(0, 0, -0.12), _prato())]
 			for x in [-0.36, 0.36]: g += _merlata(0.14, 0.34, 0.14, x, 0, 0.16, _mattone())
 			return g
 		"Baone": # villa Beatrice sul monte Gemola
-			return _colle(0.34) + [_b(0.3, 0.18, 0.16, 0, 0.34, 0, _crema()), _tetto(0.33, 0.08, 0.21, 0, 0.53, 0, _tegole()), _arco(0.05, 0.1, 0, 0.34, 0.085), _b(0.035, 0.05, 0.02, -0.09, 0.42, 0.083, _buio()), _b(0.035, 0.05, 0.02, 0.09, 0.42, 0.083, _buio()), _cipresso(-0.21, 0.23, 0.06, 0.3), _cipresso(0.21, 0.23, 0.06, 0.3), _cipresso(-0.28, 0.1, 0.18, 0.2), _uovo(Vector3(0.08, 0.07, 0.08), Vector3(0.26, 0.16, 0.2), P.mat("pelo", Color("#9db86a")))]
+			return [_b(0.38, 0.22, 0.2, 0, 0, 0, _crema()), _tetto(0.42, 0.1, 0.26, 0, 0.23, 0, _tegole()), _arco(0.06, 0.12, 0, 0, 0.105), _b(0.16, 0.14, 0.16, -0.25, 0, 0, _crema()), _tetto(0.18, 0.06, 0.2, -0.25, 0.145, 0, _tegole()), _b(0.52, 0.02, 0.36, -0.03, 0, 0.06, _pietra())] + _finestre(4, 0.09, 0.13, 0.105)
 		"Arquà Petrarca": # la tomba del Petrarca, di marmo rosso
 			var marmo := P.mat("carta", Color("#d98a78"))
 			for x in [-0.22, 0.22]: for z in [-0.1, 0.1]: g.append(_b(0.07, 0.24, 0.07, x, 0.1, z, marmo))
 			return g + [_b(0.8, 0.05, 0.56, 0, 0, 0, _pietra()), _b(0.68, 0.05, 0.44, 0, 0.05, 0, _pietra()), _b(0.64, 0.2, 0.32, 0, 0.34, 0, marmo), _b(0.7, 0.035, 0.38, 0, 0.54, 0, marmo), _tetto(0.7, 0.13, 0.36, 0, 0.59, 0, marmo), P.pezzo(P.palla(0.045), _oro(), Vector3(0, 0.75, 0))]
 	return [_b(0.4, 0.3, 0.34, 0, 0, 0, _crema()), _tetto(0.46, 0.16, 0.42, 0, 0.31, 0, _tegole()), _arco(0.1, 0.18, 0, 0, 0.175)] # un paese nuovo in data.js: una casa qualunque
 
-## Tutti i pezzi dello stesso materiale diventano un solido solo: quaranta modellini costano poco alla scheda video.
+## Tutti i pezzi dello stesso materiale diventano un solido solo: così costano poco alla scheda video.
 static func fondi(radice: Node3D) -> Node3D:
 	var per := {}
 	_raccogli(radice, Transform3D.IDENTITY, per)
@@ -222,6 +215,4 @@ static func _raccogli(n: Node3D, da: Transform3D, per: Dictionary) -> void:
 		for k in a[Mesh.ARRAY_INDEX]: q[2].append(base + k)
 	for f in n.get_children(): _raccogli(f, t, per)
 
-## Il modellino della casella `c`, sulla sua basetta del colore del gruppo.
-static func modello(c: Dictionary, tinta: Color) -> Node3D:
-	return fondi(P.gruppo([P.pezzo(F.scatola(Vector3(0.96, 0.1, 0.96), 0.03, 2), P.mat("gomma", Color("#141518")), Vector3(0, -0.07, 0)), P.pezzo(F.scatola(Vector3(0.88, 0.04, 0.88), 0.012, 1), P.mat("carta", tinta), Vector3(0, -0.018, 0)), P.gruppo(_di(c))]))
+static func modello(c: Dictionary) -> Node3D: return fondi(P.gruppo(_di(c)))
