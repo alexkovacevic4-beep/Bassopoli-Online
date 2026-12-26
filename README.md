@@ -1,0 +1,32 @@
+# Bassopoli Online
+
+Il gioco da tavolo della Bassa padovana e vicentina, in 3D, con ognuno sul proprio PC. È un progetto separato da Bassopoli per telefoni e TV: ne riusa le regole, non lo modifica.
+
+## Giocare
+
+Serve [Node.js](https://nodejs.org) (dalla 18 in su) sul PC di chi ospita. La prima volta, nella cartella `server`: `npm install`.
+
+1. Apri `Gioca.bat`, scrivi il nome, scegli la pedina e premi **Ospita una partita**.
+2. Premi **Copia l'invito** e mandalo agli amici: loro lo incollano nel campo "Codice o invito" e premono **Entra**.
+3. Per provare in due sullo stesso PC apri anche `Gioca - secondo giocatore.bat`.
+
+Si gioca finché chi ospita tiene aperto il gioco. Se lo chiude, la partita è salvata e si continua con **Riprendi la partita**.
+
+### Via internet, con playit.gg
+
+1. In playit.gg crea un tunnel **TCP** verso la porta locale **3100**.
+2. Nella sala d'attesa scrivi l'indirizzo del tunnel (per esempio `nome.gl.at.ply.gg:12345`) nel campo apposito. Resta salvato e finisce da solo negli inviti.
+
+## Comandi
+
+Trascina per girare intorno al tavolo, rotella per avvicinarti, clic su una casella per il contratto, clic su un giocatore per le sue proprietà. "Vista" rimette a posto la telecamera, "Grafica" cambia qualità (alta, media, bassa).
+
+## Com'è fatto
+
+- `server/`: `engine.js` ha le regole, `bot.js` i bot, `server.js` stanze, orologio e salvataggi, `data.js` paesi, prezzi e carte. Decide tutto il server, dadi compresi. Prove: `npm test`.
+- `gioco/`: il progetto Godot 4.8. `main.gd` schermate e connessione, `partita.gd` interfaccia di gioco, `tavolo.gd` il tabellone 3D e le animazioni, `ospite.gd` accende il server.
+- Se cambi `data.js` lancia `npm run dati`, che aggiorna la copia nel gioco. Nomi e prezzi stampati sul tabellone sono però un'immagine (`gioco/dati/carta.png`), da rifare a parte.
+- I lanci dei dadi sono registrati con la fisica vera (`gioco/strumenti/registra_dadi.gd`) e girati in modo da mostrare il numero deciso dal server.
+- `motore/` contiene Godot e non sta nel repository: si scarica da [godotengine.org](https://godotengine.org), versione 4.8, e si mettono lì i due `.exe`.
+
+I caratteri Bodoni Moda, Archivo Narrow e Courier Prime sono distribuiti con licenza SIL Open Font (testi in `gioco/caratteri`).

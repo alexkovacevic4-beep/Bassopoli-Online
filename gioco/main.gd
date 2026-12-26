@@ -1,0 +1,261 @@
+extends Node
+## Tiene insieme il tavolo, la connessione e le schermate: menu, sala d'attesa, partita.
+const PROTOCOLLO := 1
+var dati: Dictionary
+var tavolo := Tavolo.new()
+var rete := Rete.new()
+var partita: Partita
+var ui := Control.new()
+var schermo := Control.new() # menu o sala
+var avvisi := VBoxContainer.new()
+var linea: PanelContainer
+var preferenze := {"nome": "", "pedina": "trattore", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "tunnel": "", "posti": {}}
+var archivio := "user://preferenze.json"
+
+var stanza := {} # ultimo stato mostrato
+var coda: Array = []
+var occupato := false
+var intento := {} # cosa fare appena la connessione si apre
+var codice := ""
+var indirizzi: Array = []
+var tentativi := 0
+
+func _ready() -> void:
+	# con --posto=2 un secondo giocatore usa lo stesso PC con preferenze sue
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--posto="): archivio = "user://preferenze-%s.json" % a.trim_prefix("--posto=").validate_filename()
+	if FileAccess.file_exists(archivio):
+		var p = JSON.parse_string(FileAccess.get_file_as_string(archivio))
+		if p is Dictionary: preferenze.merge(p, true)
+	dati = Rete.interi(JSON.parse_string(FileAccess.get_file_as_string("res://dati/gioco.json")))
+	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
+	add_child(rete)
+	rete.aperta.connect(_aperta); rete.caduta.connect(_caduta); rete.messaggio.connect(_messaggio)
+	var strato := CanvasLayer.new(); add_child(strato)
+	ui.theme = Stile.tema(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; strato.add_child(ui)
+	schermo.set_anchors_preset(Control.PRESET_FULL_RECT); schermo.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(schermo)
+	partita = Partita.new(self); ui.add_child(partita)
+	linea = Stile.pannello(Stile.testo("Linea persa: mi ricollego da solo…", 20, Color.WHITE), Stile.K); linea.visible = false
+	linea.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14); linea.grow_horizontal = Control.GROW_DIRECTION_BOTH; ui.add_child(linea)
+	avvisi.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70); avvisi.grow_horizontal = Control.GROW_DIRECTION_BOTH; avvisi.alignment = BoxContainer.ALIGNMENT_BEGIN; avvisi.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(avvisi)
+	var icone := Icone.new(); add_child(icone)
+	await icone.scatta(dati.pedine)
+	menu()
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--auto="): add_child(load("res://strumenti/automatico.gd").new(self, a.trim_prefix("--auto=")))
+
+func _exit_tree() -> void: Ospite.spegni()
+func salva() -> void:
+	var f := FileAccess.open(archivio, FileAccess.WRITE)
+	f.store_string(JSON.stringify(preferenze, "\t")); f.close()
+func avviso(t: String) -> void:
+	var p := Stile.pannello(Stile.testo(t, 20, Color.WHITE), Stile.K, 2, 12); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	avvisi.add_child(p)
+	if avvisi.get_child_count() > 3: avvisi.get_child(0).queue_free()
+	await get_tree().create_timer(4.0).timeout
+	if is_instance_valid(p): p.queue_free()
+
+# ---------- connessione ----------
+
+func _vai(indirizzo: String, cosa: Dictionary) -> void:
+	intento = cosa; tentativi = 0
+	preferenze.indirizzo = indirizzo; salva()
+	rete.connetti(indirizzo)
+	attesa("Accendo la partita…" if Ospite.acceso() else "Mi collego…")
+func _aperta() -> void:
+	linea.visible = false
+	if not stanza.is_empty(): intento = {"t": "rientra", "codice": codice, "token": preferenze.posti.get(codice, {}).get("token", "")}
+	if not intento.is_empty():
+		rete.manda({"t": "sbircia", "codice": intento.codice} if intento.t == "entra" else intento)
+func _caduta() -> void:
+	partita.inviato = -1
+	if not stanza.is_empty(): linea.visible = true; return
+	tentativi += 1
+	# il server appena acceso ci mette un attimo; un indirizzo sbagliato invece non risponderà mai
+	if tentativi >= 5:
+		rete.chiudi(); Ospite.spegni(); menu()
+		avviso("Il server non risponde. Controlla l'indirizzo e che chi ospita abbia il gioco aperto.")
+
+func _messaggio(m: Dictionary) -> void:
+	match m.t:
+		"ciao":
+			indirizzi = m.indirizzi
+			if m.protocollo != PROTOCOLLO or m.dati != dati.impronta:
+				rete.chiudi(); fuori("Il tuo gioco e quello di chi ospita sono versioni diverse: aggiornateli tutti e due.")
+		"sbirciata":
+			if intento.get("t") != "entra": return
+			if m.prese.has(intento.pedina):
+				for p in dati.pedine: if not m.prese.has(p.id): intento.pedina = p.id; break
+			rete.manda(intento)
+		"benvenuto":
+			intento = {}; codice = m.codice
+			preferenze.posti[codice] = {"token": m.token, "indirizzo": preferenze.indirizzo, "ospite": Ospite.acceso(), "quando": Time.get_unix_time_from_system()}
+			salva()
+		"stanza":
+			intento = {}; codice = m.codice
+			coda.append(m); _svolgi()
+		"reazione": partita.reazione(m.chi, dati.reazioni[m.n])
+		"errore":
+			partita.inviato = -1
+			if m.codice == "token": preferenze.posti.erase(codice if codice else intento.get("codice", "")); salva()
+			if stanza.is_empty(): rete.chiudi(); Ospite.spegni(); menu()
+			elif m.codice == "token": fuori(m.messaggio); return
+			else: partita.rifai()
+			if m.codice != "vecchia": avviso(m.messaggio)
+		"fuori":
+			if not m.get("altrove", false): preferenze.posti.erase(codice); salva()
+			fuori(m.motivo)
+		"uscito": fuori("")
+
+func fuori(motivo: String) -> void:
+	stanza = {}; coda = []; codice = ""
+	rete.chiudi(); Ospite.spegni()
+	tavolo.svuota(); linea.visible = false
+	menu()
+	if motivo: avviso(motivo)
+func esci() -> void:
+	if stanza.get("partita") == null: preferenze.posti.erase(codice); salva()
+	if not rete.manda({"t": "esci"}): fuori("")
+
+## Gli stati arrivano anche mentre si sta ancora mostrando il precedente: si mettono in fila.
+func _svolgi() -> void:
+	if occupato: return
+	occupato = true
+	while not coda.is_empty():
+		var m: Dictionary = coda.pop_front()
+		var prima := stanza
+		if m.partita == null:
+			stanza = m; partita.nascondi(); tavolo.svuota(); tavolo.vetrina = true; sala(); continue
+		if tavolo.vetrina or not partita.visible:
+			Stile.vuota(schermo); tavolo.vetrina = false; tavolo.panoramica()
+		if prima.get("partita") == null: # si entra adesso: prima si apparecchia, poi si gioca
+			var ferma := m.duplicate(); ferma.anima = false
+			stanza = m; tavolo.aggiorna(ferma); partita.mostra(m); continue
+		if m.anima and coda.size() < 4:
+			partita.prima_degli_eventi(m)
+			await tavolo.anima(m)
+			if stanza.is_empty(): break # nel frattempo si è usciti
+		elif m.partita.dadi != null: tavolo._ferma_dadi(m.partita.dadi)
+		stanza = m
+		tavolo.aggiorna(m); partita.mostra(m)
+	occupato = false
+
+# ---------- schermate ----------
+
+func _foglio(figli: Array, largo := 520, alto := 56) -> void:
+	Stile.vuota(schermo)
+	var margine := MarginContainer.new(); margine.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE); margine.custom_minimum_size.x = largo + 120
+	for l in ["left", "top", "bottom"]: margine.add_theme_constant_override("margin_" + l, alto)
+	margine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c := Stile.colonna(figli, 14 if alto > 40 else 9); c.custom_minimum_size.x = largo
+	var scorri := ScrollContainer.new(); scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scorri.add_child(Stile.largo(c))
+	var p := Stile.pannello(scorri, Stile.CARTA, 3, 30 if alto > 40 else 22); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.custom_minimum_size.x = largo + 60
+	margine.add_child(p); schermo.add_child(margine)
+
+func attesa(t: String) -> void:
+	_foglio([Stile.testo("Bassopoli", 72, Stile.K, Stile.titoli), Stile.testo(t, 24), Stile.tasto("Annulla", func(): rete.chiudi(); Ospite.spegni(); menu())])
+
+func menu() -> void:
+	partita.nascondi(); tavolo.vetrina = true; stanza = {}; codice = ""
+	var nome := LineEdit.new(); nome.text = preferenze.nome; nome.max_length = 14; nome.placeholder_text = "Come ti chiamano al bar"
+	nome.text_changed.connect(func(t): preferenze.nome = t.strip_edges())
+	var campo := LineEdit.new(); campo.placeholder_text = "Codice o invito"; campo.max_length = 80
+	var scelte := HFlowContainer.new(); scelte.add_theme_constant_override("h_separation", 6); scelte.add_theme_constant_override("v_separation", 6)
+	var gruppo := ButtonGroup.new()
+	for p in dati.pedine: scelte.add_child(_scelta_pedina(p, gruppo, preferenze.pedina == p.id, true, func(): preferenze.pedina = p.id; salva()))
+	var pronto := func() -> bool:
+		if preferenze.nome == "": avviso("Scrivi il tuo nome."); nome.grab_focus(); return false
+		salva(); return true
+	var ospita := func():
+		if not pronto.call(): return
+		var guaio := Ospite.accendi()
+		if guaio: avviso(guaio); return
+		_vai("127.0.0.1:%d" % Ospite.PORTA, {"t": "crea", "nome": preferenze.nome, "pedina": preferenze.pedina})
+	var entra := func():
+		if not pronto.call(): return
+		# un invito è "ABCD@indirizzo"; il codice da solo usa l'ultimo indirizzo
+		var pezzi: PackedStringArray = campo.text.strip_edges().split("@", true, 1)
+		var c := pezzi[0].strip_edges().to_upper()
+		if c.length() != 4: avviso("Il codice ha 4 lettere."); campo.grab_focus(); return
+		var dove: String = pezzi[1].strip_edges() if pezzi.size() > 1 else preferenze.indirizzo
+		if preferenze.posti.has(c): _riprendi(c)
+		else: _vai(dove, {"t": "entra", "codice": c, "nome": preferenze.nome, "pedina": preferenze.pedina})
+	campo.text_submitted.connect(func(_t): entra.call())
+	var salvati: Array = preferenze.posti.keys(); salvati.sort_custom(func(a, b): return preferenze.posti[a].quando > preferenze.posti[b].quando)
+	var figli := [Stile.testo("Bassopoli", 80, Stile.K, Stile.titoli), Stile.testo("Il gioco della Bassa padovana e vicentina", 20, Color(Stile.K, 0.75)), Stile.filo(),
+		Stile.testo("Il tuo nome", 18), nome, Stile.testo("La tua pedina", 18), scelte]
+	for c in salvati.slice(0, 2): figli.append(Stile.tasto("Riprendi la partita " + c, func(): _riprendi(c), "Giallo"))
+	figli.append_array([Stile.tasto("Ospita una partita", ospita, "Primo"), Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]),
+		Stile.riga([_tasto_qualita(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
+	_foglio(figli)
+
+func _riprendi(c: String) -> void:
+	var p: Dictionary = preferenze.posti[c]
+	if p.ospite:
+		var guaio := Ospite.accendi()
+		if guaio: avviso(guaio); return
+	codice = c
+	_vai(p.indirizzo, {"t": "rientra", "codice": c, "token": p.token})
+
+func _tasto_qualita() -> Button:
+	var b := Button.new(); b.theme_type_variation = "Piano"
+	var scrivi := func(): b.text = "Grafica: " + preferenze.qualita
+	b.pressed.connect(func():
+		preferenze.qualita = Tavolo.LIVELLI[(Tavolo.LIVELLI.find(preferenze.qualita) + 1) % 3]
+		tavolo.metti_qualita(preferenze.qualita); salva(); scrivi.call())
+	scrivi.call()
+	return b
+
+func _scelta_pedina(p: Dictionary, gruppo: ButtonGroup, scelta: bool, libera: bool, fai: Callable) -> Button:
+	var b := Button.new(); b.toggle_mode = true; b.button_group = gruppo; b.set_pressed_no_signal(scelta); b.disabled = not libera
+	b.custom_minimum_size = Vector2(82, 88); b.tooltip_text = p.nome if libera else p.nome + ": già presa"
+	b.icon = Icone.foto.get(p.id); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for q in [["normal", Stile.CAMPO, 2], ["hover", Color(Stile.GIALLO, 0.5), 2], ["pressed", Stile.GIALLO, 4], ["hover_pressed", Stile.GIALLO, 4], ["disabled", Color(0.7, 0.7, 0.7, 0.4), 1]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], q[2], Stile.K, 4, 0))
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.25))
+	b.pressed.connect(fai)
+	return b
+
+func invito() -> String:
+	var dove: String = preferenze.indirizzo
+	if dove.begins_with("127.") and preferenze.tunnel: dove = preferenze.tunnel
+	elif dove.begins_with("127.") and not indirizzi.is_empty(): dove = "%s:%d" % [indirizzi[0], Ospite.PORTA]
+	return codice + "@" + dove
+
+func sala() -> void:
+	var capo: bool = stanza.capo == stanza.tu
+	var n: int = stanza.giocatori.size()
+	var o: Dictionary = stanza.opzioni
+	var figli := [Stile.testo("Chi gioca?", 36, Stile.K, Stile.titoli),
+		Stile.riga([Stile.testo("Codice", 20), Stile.testo(stanza.codice, 40, Stile.ROSSO, Stile.numeri), Stile.tasto("Copia l'invito", func(): DisplayServer.clipboard_set(invito()); avviso("Invito copiato: mandalo ai tuoi amici."))], 16)]
+	if capo:
+		var tunnel := LineEdit.new(); tunnel.text = preferenze.tunnel; tunnel.placeholder_text = "vuoto: solo in casa"; tunnel.add_theme_font_size_override("font_size", 17)
+		tunnel.text_changed.connect(func(t): preferenze.tunnel = t.strip_edges(); salva())
+		figli.append(Stile.riga([Stile.testo("Indirizzo playit.gg, per giocare via internet", 17, Color(Stile.K, 0.8)), Stile.largo(tunnel)]))
+	figli.append(Stile.filo())
+	for g in stanza.giocatori:
+		var note: Array = []
+		if g.bot: note.append("bot")
+		if g.id == stanza.tu: note.append("tu")
+		if g.id == stanza.capo: note.append("ospita")
+		if not g.collegato: note.append("scollegato")
+		figli.append(Stile.riga([Icone.di(g.pedina, 44), Stile.largo(Stile.testo(g.nome, 23)), Stile.testo(", ".join(note), 18, Color(Stile.K, 0.7)),
+			Stile.tasto("×", func(): rete.manda({"t": "togli", "id": g.id}), "Piano") if capo and g.id != stanza.tu else null]))
+	if capo and n < 6: figli.append(Stile.tasto("Aggiungi un bot", func(): rete.manda({"t": "aggiungiBot"})))
+	var scelte := HBoxContainer.new(); scelte.add_theme_constant_override("separation", 5)
+	var gruppo := ButtonGroup.new()
+	for p in dati.pedine:
+		var di = null
+		for g in stanza.giocatori: if g.pedina == p.id: di = g.id
+		var b := _scelta_pedina(p, gruppo, di == stanza.tu, di == null or di == stanza.tu, func(): preferenze.pedina = p.id; salva(); rete.manda({"t": "cambia", "pedina": p.id}))
+		b.custom_minimum_size = Vector2(62, 62); scelte.add_child(b)
+	figli.append_array([Stile.testo("La tua pedina", 18), scelte, Stile.filo()])
+	for v in [["Quanto si gioca", "giri", [[0, "A oltranza"], [10, "10 giri"], [20, "20 giri"], [30, "30 giri"]]], ["Tempo per le aste", "asta", [[8, "8 s"], [15, "15 s"], [25, "25 s"]]], ["Passo dei bot", "velocita", [["calma", "Calmo"], ["normale", "Normale"], ["svelta", "Svelto"]]]]:
+		var r := Stile.riga([Stile.largo(Stile.testo(v[0], 18))], 4)
+		for x in v[2]:
+			var b := Stile.tasto(x[1], func(): rete.manda({"t": "opzioni", "opzioni": {v[1]: x[0]}}), "Piano", capo)
+			if o[v[1]] == x[0]: b.add_theme_stylebox_override("normal", Stile.riquadro(Stile.GIALLO, 2, Stile.K, 5, 0)); b.add_theme_stylebox_override("disabled", Stile.riquadro(Stile.GIALLO, 2, Stile.K, 5, 0))
+			b.add_theme_color_override("font_disabled_color", Stile.K)
+			r.add_child(b)
+		figli.append(r)
+	if capo: figli.append(Stile.tasto("Comincia la partita" if n > 1 else "Aspetta qualcuno o aggiungi un bot", func(): rete.manda({"t": "avvia"}), "Primo", n > 1))
+	else: figli.append(Stile.testo("Quando ci siete tutti, chi ospita fa partire la partita.", 19, Stile.K, null, true))
+	figli.append(Stile.tasto("Esci dalla stanza", esci, "Piano"))
+	_foglio(figli, 600, 20)
