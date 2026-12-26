@@ -9,6 +9,9 @@ var di_chi := "" # giocatore di cui si guardano le proprietà
 var sicuro := false # conferma della bancarotta
 var toccava := ""
 var da_solo := false # il contratto è stato aperto dal gioco, non dal giocatore
+var torna := "" # elenco da cui si è aperto il contratto
+var foglio: Control # il contratto intero, quando si vede
+var dorso: Control # la carta pescata, ancora coperta
 
 var persone := VBoxContainer.new()
 var azioni := PanelContainer.new()
@@ -27,18 +30,20 @@ func _init(principale: Node) -> void:
 	main = principale
 	visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT)
 	for c in [persone, azioni, lato, registro, carta, fine, testata, reazioni]: add_child(c)
-	persone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 16); persone.custom_minimum_size.x = 270; persone.mouse_filter = MOUSE_FILTER_IGNORE
+	persone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 16); persone.custom_minimum_size.x = 288; persone.add_theme_constant_override("separation", 10); persone.mouse_filter = MOUSE_FILTER_IGNORE
 	testata.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); testata.grow_horizontal = GROW_DIRECTION_BEGIN
 	azioni.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 18); azioni.grow_horizontal = GROW_DIRECTION_BOTH; azioni.grow_vertical = GROW_DIRECTION_BEGIN
 	registro.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT, PRESET_MODE_MINSIZE, 16); registro.grow_vertical = GROW_DIRECTION_BEGIN; registro.mouse_filter = MOUSE_FILTER_IGNORE
-	registro.add_theme_stylebox_override("panel", Stile.riquadro(Color(Stile.CARTA, 0.86), 1, Stile.K, 10, 0))
-	lato.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); lato.offset_top = 76; lato.grow_horizontal = GROW_DIRECTION_BEGIN; lato.visible = false
+	registro.add_theme_stylebox_override("panel", Stile.riquadro(Color(Stile.K, 0.82), 0, Stile.K, 13, 0, 14))
+	lato.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); lato.offset_top = 80; lato.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); lato.mouse_filter = MOUSE_FILTER_IGNORE; lato.grow_horizontal = GROW_DIRECTION_BEGIN; lato.visible = false
 	reazioni.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); reazioni.grow_horizontal = GROW_DIRECTION_BEGIN; reazioni.grow_vertical = GROW_DIRECTION_BEGIN
 	for p in [carta, fine]: p.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_MINSIZE); p.grow_horizontal = GROW_DIRECTION_BOTH; p.grow_vertical = GROW_DIRECTION_BOTH; p.visible = false
 	main.tavolo.casella_toccata.connect(func(i): apri(-1 if scheda == i else i))
+	main.tavolo.timbrata.connect(_bolla)
 
 func nascondi() -> void:
-	visible = false; m = {}; scheda = -1; di_chi = ""; inviato = -1; toccava = ""; classifica_chiusa = false
+	if dorso: dorso.queue_free(); dorso = null
+	visible = false; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
 	for p in [lato, carta, fine]: p.visible = false
 	main.tavolo.scarto = 0.0; da_solo = false
 
@@ -75,7 +80,9 @@ func _tasto(t: String, azione: Dictionary, tipo := "Button", acceso := true) -> 
 ## Appena parte l'animazione i vecchi pulsanti non valgono più.
 func prima_degli_eventi(nuovo: Dictionary) -> void:
 	for e in nuovo.partita.eventi:
-		if e.tipo in ["dadi", "muovi", "nebbia", "acquisto"]: azioni.visible = false; carta.visible = false; return
+		if e.tipo in ["dadi", "muovi", "nebbia", "acquisto"]: azioni.visible = false; carta.visible = false
+		# a ogni acquisto tutti vedono il contratto che riceve il timbro
+		if (e.tipo == "acquisto" or e.tipo == "aggiudicata" and e.chi != null) and (da_solo or scheda < 0 and di_chi == ""): scheda = int(e.casella); da_solo = true; _lato()
 
 func mostra(nuovo: Dictionary) -> void:
 	var prima := m
@@ -100,10 +107,11 @@ func _testata() -> void:
 	Stile.vuota(testata)
 	var s: Dictionary = m.partita
 	var giro := "Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""]
-	testata.add_child(Stile.pannello(Stile.riga([Stile.testo(giro, 20), Stile.testo(m.codice, 20, Stile.ROSSO, Stile.numeri),
-		Stile.tasto("Invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco."), "Piano"),
-		Stile.tasto("Vista", func(): main.tavolo.vista_libera(); main.tavolo.panoramica(), "Piano"), main._tasto_qualita(),
-		Stile.tasto("Esci", main.esci, "Piano")], 8), Stile.CARTA, 2, 6))
+	var q: Button = main._tasto_qualita(); q.theme_type_variation = "Chiaro"
+	testata.add_child(Stile.pannello(Stile.riga([Stile.testo("  " + giro, 18, Color.WHITE, Stile.titoli), Stile.testo(m.codice, 18, Stile.GIALLO, Stile.titoli),
+		Stile.tasto("Invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco."), "Chiaro"),
+		Stile.tasto("Vista", func(): main.tavolo.vista_libera(); main.tavolo.panoramica(), "Chiaro"), q,
+		Stile.tasto("Esci", main.esci, "Chiaro")], 6), Color(Stile.K, 0.9), 7, 16, 0))
 
 func _persone() -> void:
 	Stile.vuota(persone); cartelle = {}
@@ -113,40 +121,41 @@ func _persone() -> void:
 		var p := _p(g.id)
 		var tocca: bool = k == s.turno and s.fase != "finita"
 		var stato := "in bancarotta" if g.fallito else ", ".join([("gioca il bot al suo posto" if p.automatico else "scollegato" if not p.collegato else "bot" if p.bot else ""), "in nebbia" if g.nebbia else "", "carta nebbia" if not g.carte.is_empty() else ""].filter(func(x): return x != ""))
-		var nome := Stile.testo(_nome(g.id), 22); nome.clip_text = true
-		var dentro := [Stile.riga([Icone.di(p.pedina, 50), Stile.largo(Stile.colonna([nome, Stile.testo(stato, 15, Color(Stile.K, 0.75)) if stato else null], 0)), Stile.testo("fuori" if g.fallito else Stile.schei(g.soldi), 22, Stile.K, Stile.numeri)], 8)]
+		var nome := Stile.testo(_nome(g.id), 20, Stile.K, Stile.titoli); nome.clip_text = true
+		var colore := _colore(g.id)
+		var dentro := [Stile.riga([Stile.tondo(Icone.di(p.pedina, 46), 54, colore.lerp(Color.WHITE, 0.72)), Stile.largo(Stile.colonna([nome, Stile.testo(stato, 14, Color(Stile.K, 0.72)) if stato else null], -3)), Stile.testo("fuori" if g.fallito else Stile.schei(g.soldi), 23, Stile.K, Stile.titoli)], 10)]
+		(dentro[0].get_child(1) as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 		var sue := _sue(g.id)
 		if not sue.is_empty():
-			var punti := HFlowContainer.new(); punti.add_theme_constant_override("h_separation", 3); punti.add_theme_constant_override("v_separation", 3)
-			for i in sue:
-				var q := Panel.new(); q.custom_minimum_size = Vector2(17, 17); q.mouse_filter = MOUSE_FILTER_IGNORE
-				q.add_theme_stylebox_override("panel", Stile.riquadro(_tinta(i) if not s.proprieta[str(i)].ipotecata else Color(0.75, 0.78, 0.78), 1, Stile.K, 0, 0)); punti.add_child(q)
+			var punti := HFlowContainer.new(); punti.add_theme_constant_override("h_separation", 4); punti.add_theme_constant_override("v_separation", 4); punti.mouse_filter = MOUSE_FILTER_IGNORE
+			for i in sue: # un contratto in miniatura: bianco con la testa colorata
+				var tinta := Contratto.tinta(main.dati, _casella(i)) if not s.proprieta[str(i)].ipotecata else Color("#a9b4c0")
+				var q := Panel.new(); q.custom_minimum_size = Vector2(17, 21); q.mouse_filter = MOUSE_FILTER_IGNORE
+				var st := Stile.riquadro(Color("#dfe7ef"), 0, tinta, 0, 0, 4); st.border_width_top = 11; q.add_theme_stylebox_override("panel", st); punti.add_child(q)
 			dentro.append(punti)
-		var c := Stile.pannello(Stile.colonna(dentro, 5), Stile.GIALLO if tocca else Stile.CARTA, 3 if tocca else 1, 8)
-		(c.get_theme_stylebox("panel") as StyleBoxFlat).border_width_left = 9; (c.get_theme_stylebox("panel") as StyleBoxFlat).border_color = _colore(g.id)
-		c.custom_minimum_size.x = 270; c.modulate.a = 0.55 if g.fallito else 1.0
+		var aspetto := Stile.riquadro(Stile.CARTA, 4 if tocca else 0, colore, 13, 14 if tocca else 7, 18)
+		var c := Stile.incornicia(Stile.colonna(dentro, 7), aspetto)
+		c.custom_minimum_size.x = 288; c.modulate.a = 0.55 if g.fallito else 1.0
 		c.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: di_chi = "" if di_chi == g.id else g.id; scheda = -1; _lato())
+		c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: di_chi = "" if di_chi == g.id else g.id; scheda = -1; da_solo = false; _lato())
 		persone.add_child(c); cartelle[g.id] = c
-func _tinta(i: int) -> Color:
-	var c := _casella(i)
-	return Color(main.dati.gruppi[c.gruppo].colore) if c.tipo == "paese" else Stile.K if c.tipo == "stazione" else Color("#7fb2c4")
 
 func _registro() -> void:
 	Stile.vuota(registro)
-	var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 3); c.custom_minimum_size.x = 330
+	var c := VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.custom_minimum_size.x = 330
 	for r in m.partita.registro.slice(-4):
-		var l := Stile.testo(r.testo, 16, Stile.K, null, true); l.custom_minimum_size.x = 330; c.add_child(l)
+		var l := Stile.testo(r.testo, 16, Color.WHITE, null, true); l.custom_minimum_size.x = 330; c.add_child(l)
 	registro.add_child(c)
 
 func _reazioni() -> void:
 	if reazioni.get_child_count(): return
 	for n in main.dati.reazioni.size():
 		var b := Stile.tasto(main.dati.reazioni[n], func(): main.rete.manda({"t": "reazione", "n": n}), "Piano")
-		b.add_theme_stylebox_override("normal", Stile.riquadro(Color(Stile.CARTA, 0.9), 1, Stile.K, 8, 0)); b.add_theme_stylebox_override("hover", Stile.riquadro(Stile.GIALLO, 1, Stile.K, 8, 0)); reazioni.add_child(b)
+		for q in [["normal", Stile.CARTA], ["hover", Stile.GIALLO], ["pressed", Stile.GIALLO]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], 0, Stile.K, 11, 6, 20))
+		b.add_theme_font_override("font", Stile.titoli); reazioni.add_child(b)
 func reazione(id: String, t: String) -> void:
 	if not cartelle.has(id): return
-	_vola(cartelle[id], t, Stile.K, Stile.CARTA, 2.4)
+	_vola(cartelle[id], t, Stile.K, Stile.GIALLO, 2.4)
 
 func _voli(eventi: Array) -> void:
 	var somme := {}
@@ -155,7 +164,7 @@ func _voli(eventi: Array) -> void:
 func _vola(da: Control, t: String, colore: Color, sfondo: Color, dura: float) -> void:
 	await get_tree().process_frame # le cartelle appena create non hanno ancora una posizione
 	if not is_instance_valid(da): return
-	var p := Stile.pannello(Stile.testo(t, 21, colore), sfondo, 1, 7); p.mouse_filter = MOUSE_FILTER_IGNORE
+	var p := Stile.pannello(Stile.testo(t, 21, colore, Stile.titoli), sfondo, 11, 14, 8); p.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(p); p.global_position = da.global_position + Vector2(da.size.x + 10, 8)
 	var w := create_tween(); w.tween_property(p, "position:x", p.position.x + 26, dura).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT); w.tween_property(p, "modulate:a", 0.0, 0.3); w.tween_callback(p.queue_free)
 
@@ -169,13 +178,13 @@ func _avvisa() -> void:
 # ---------- le azioni del momento ----------
 
 func _blocco(titolo: String, sotto: String, tasti: Array, mio := false) -> void:
-	var figli := [Stile.testo(titolo, 30, Stile.K, Stile.titoli)]
-	if sotto: figli.append(Stile.testo(sotto, 19))
+	var figli := [Stile.testo(titolo, 27, Stile.K, Stile.titoli)]
+	if sotto: figli.append(Stile.testo(sotto, 18, Color(Stile.K, 0.8)))
 	for f in figli: f.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not tasti.is_empty(): var r := Stile.riga(tasti, 12); r.alignment = BoxContainer.ALIGNMENT_CENTER; figli.append(r)
 	_metti_azioni(figli, mio)
 func _metti_azioni(figli: Array, mio: bool) -> void:
-	azioni.add_theme_stylebox_override("panel", Stile.riquadro(Stile.GIALLO if mio else Stile.CARTA, 3 if mio else 1, Stile.K, 14))
+	azioni.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 5 if mio else 0, Stile.GIALLO, 18, 18, 22))
 	azioni.add_child(Stile.colonna(figli, 8)); azioni.visible = true
 	azioni.reset_size()
 
@@ -191,7 +200,7 @@ func _azioni() -> void:
 	if s.asta != null: _asta(s.asta, q, io); return
 	for t in s.scambi:
 		if t.a == m.tu:
-			_metti_azioni([_centrato("%s ti propone uno scambio" % _g(t.da).nome, 28, Stile.titoli), _centrato("Ti dà: " + _descrivi(t.offre), 20), _centrato("Vuole: " + _descrivi(t.chiede), 20),
+			_metti_azioni([_centrato("%s ti propone uno scambio" % _g(t.da).nome, 26, Stile.titoli), _fila([_merce("Ti dà", t.offre), _merce("Vuole", t.chiede)], 34),
 				_fila([_tasto("Accetta", {"tipo": "accetta", "scambio": t.id}, "Verde"), _tasto("Rifiuta", {"tipo": "rifiutaScambio", "scambio": t.id})])], true)
 			return
 	if s.fase == "debito":
@@ -217,19 +226,27 @@ func _azioni() -> void:
 			_blocco("%s è libera" % qui.nome, "Hai " + Stile.schei(io.soldi) if q.compra else "Ti mancano %s: ipoteca qualcosa o lasciala all'asta" % Stile.schei(qui.prezzo - io.soldi), [_tasto("Compra per " + Stile.schei(qui.prezzo), {"tipo": "compra"}, "Primo", q.compra), _tasto("Lascia all'asta", {"tipo": "rifiuta"})], true)
 		"carta": azioni.visible = false # il pulsante sta sulla carta
 		_: _blocco("Hai finito?", "", [_tasto("Passa il turno", {"tipo": "passaTurno"}, "Primo"), cantieri], true)
-func _centrato(t: String, grande: int, carattere: Font = null) -> Label: var l := Stile.testo(t, grande, Stile.K, carattere); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; return l
-func _fila(tasti: Array) -> HBoxContainer: var r := Stile.riga(tasti, 12); r.alignment = BoxContainer.ALIGNMENT_CENTER; return r
-func _descrivi(l: Dictionary) -> String:
-	var r: Array = l.caselle.map(func(i): return _casella(i).nome)
-	if l.soldi: r.append(Stile.schei(l.soldi))
-	if l.carte: r.append("una carta nebbia" if l.carte == 1 else "%d carte nebbia" % l.carte)
-	return " + ".join(r)
+func _centrato(t: String, grande: int, carattere: Font = null) -> Label: return Stile.centrato(t, grande, Stile.K, carattere)
+func _fila(tasti: Array, spazio := 12) -> HBoxContainer: var r := Stile.riga(tasti, spazio); r.alignment = BoxContainer.ALIGNMENT_CENTER; return r
+## Una parte dello scambio: i contratti in piccolo, poi schei e carte nebbia.
+func _merce(titolo: String, l: Dictionary) -> Control:
+	var r: Array = l.caselle.map(func(i): return _mini(i, 132))
+	var resto := []
+	if l.soldi: resto.append(Stile.schei(l.soldi))
+	if l.carte: resto.append("una carta nebbia" if l.carte == 1 else "%d carte nebbia" % l.carte)
+	for t in resto: r.append(Stile.in_mezzo(Stile.pannello(Stile.testo(("+ " if not l.caselle.is_empty() else "") + t, 21, Stile.K, Stile.titoli), Stile.CAMPO, 12, 12, 0)))
+	return Stile.colonna([_centrato(titolo, 17), _fila(r, 8)], 5)
+func _mini(i: int, largo := 158) -> Control:
+	var c := _casella(i)
+	var s: Dictionary = m.partita
+	var a = s.affitti.get(str(i))
+	return Contratto.piccolo(main.dati, i, s.proprieta[str(i)], ("dadi × %d" % a if c.tipo == "societa" else Stile.schei(a)) if a else Stile.schei(c.prezzo), largo)
 
 func _asta(a: Dictionary, q: Dictionary, io: Dictionary) -> void:
 	var c := _casella(a.casella)
-	barra = ProgressBar.new(); barra.show_percentage = false; barra.custom_minimum_size = Vector2(420, 12); barra.max_value = m.astaDurata if m.astaDurata else 1
-	barra.add_theme_stylebox_override("background", Stile.riquadro(Color.WHITE, 1, Stile.K, 0, 0)); barra.add_theme_stylebox_override("fill", Stile.riquadro(Stile.ROSSO, 1, Stile.K, 0, 0))
-	var figli := [_centrato("Asta: " + c.nome, 30, Stile.titoli), _centrato("%s: %s" % [_nome(a.leader), Stile.schei(a.offerta)] if a.leader != null else "Nessuna offerta (vale %s)" % Stile.schei(c.prezzo), 22), barra]
+	barra = ProgressBar.new(); barra.show_percentage = false; barra.custom_minimum_size = Vector2(440, 12); barra.max_value = m.astaDurata if m.astaDurata else 1
+	barra.add_theme_stylebox_override("background", Stile.riquadro(Stile.CAMPO, 0, Stile.K, 0, 0, 6)); barra.add_theme_stylebox_override("fill", Stile.riquadro(Stile.ROSSO, 0, Stile.K, 0, 0, 6))
+	var figli := [_centrato("Asta: " + c.nome, 27, Stile.titoli), _centrato("%s: %s" % [_nome(a.leader), Stile.schei(a.offerta)] if a.leader != null else "Nessuna offerta (vale %s)" % Stile.schei(c.prezzo), 22), barra]
 	var minimo: int = q.get("offri", 0)
 	if minimo > 0:
 		var base: int = minimo - main.dati.regole.rilancioMinimo
@@ -254,32 +271,61 @@ func _carta() -> void:
 	carta.set_meta("chi", chiave)
 	Stile.vuota(carta)
 	var d: Dictionary = main.dati.carte[c.mazzo][c.id]
-	carta.add_theme_stylebox_override("panel", Stile.riquadro(Stile.GIALLO if c.mazzo == "imprevisti" else Color("#bfe0ea"), 3, Stile.K, 26, 26))
-	var figli := [_centrato("Imprevisti" if c.mazzo == "imprevisti" else "Probabilità", 38, Stile.titoli), Stile.filo()]
-	for t in [[d.testo, 26], [d.effetto, 20]]: var l := Stile.testo(t[0], t[1], Stile.K, null, true); l.custom_minimum_size.x = 430; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; figli.append(l)
-	if c.chi == m.tu: figli.append(_fila([_tasto("Va ben", {"tipo": "leggiCarta"}, "Primo")]))
-	else: figli.append(_centrato("Legge " + _g(c.chi).nome, 18))
-	carta.add_child(Stile.colonna(figli, 16)); carta.visible = true; carta.reset_size()
-	if nuova:
-		await get_tree().process_frame
-		carta.pivot_offset = carta.size / 2; carta.scale = Vector2(0.05, 1)
-		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(carta, "scale", Vector2.ONE, 0.35)
+	var colore := Stile.ARANCIO if c.mazzo == "imprevisti" else Stile.AZZURRO
+	var nome := "Imprevisti" if c.mazzo == "imprevisti" else "Probabilità"
+	var battuta := Stile.centrato(d.testo, 25, Stile.K, Stile.titoli, true); battuta.custom_minimum_size.x = 340; battuta.size_flags_vertical = SIZE_EXPAND_FILL; battuta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var effetto := Stile.centrato(d.effetto, 20, Stile.K, Stile.titoli, true); effetto.custom_minimum_size.x = 310
+	var figli := [Stile.tondo(Stile.icona(c.mazzo, 52, colore), 78, Color.WHITE), _centrato(nome, 33, Stile.insegna), battuta, Stile.pannello(effetto, Color.WHITE, 13, 12, 0),
+		_fila([_tasto("Va ben", {"tipo": "leggiCarta"}, "Scuro")]) if c.chi == m.tu else _centrato("Legge " + _g(c.chi).nome, 18)]
+	_vesti_carta(carta, colore)
+	var dentro := Stile.colonna(figli, 12); dentro.custom_minimum_size = Vector2(340, 430)
+	carta.add_child(Stile.incornicia(dentro, Stile.riquadro(Color(1, 1, 1, 0), 5, Color.WHITE, 20, 0, 16))); carta.visible = true; carta.reset_size()
+	if nuova: _gira(colore, c.mazzo, nome)
+func _vesti_carta(p: PanelContainer, colore: Color) -> void: p.add_theme_stylebox_override("panel", Stile.riquadro(colore, 0, Stile.K, 13, 30, 26))
+## La carta arriva coperta dal mazzo e si gira.
+func _gira(colore: Color, mazzo: String, nome: String) -> void:
+	if dorso: dorso.queue_free()
+	carta.scale = Vector2(0.001, 1)
+	var mia := PanelContainer.new(); dorso = mia; mia.mouse_filter = MOUSE_FILTER_IGNORE; mia.modulate.a = 0; _vesti_carta(mia, colore)
+	var sotto := Stile.colonna([Stile.tondo(Stile.icona(mazzo, 130, colore), 190, Color.WHITE), _centrato(nome, 40, Stile.insegna)], 26); sotto.alignment = BoxContainer.ALIGNMENT_CENTER
+	mia.add_child(Stile.incornicia(sotto, Stile.riquadro(Color(1, 1, 1, 0), 5, Color.WHITE, 20, 0, 16))); add_child(mia)
+	await get_tree().process_frame
+	if not is_instance_valid(mia): return
+	carta.pivot_offset = carta.size / 2
+	mia.size = carta.size; mia.position = carta.position; mia.pivot_offset = mia.size / 2
+	mia.scale = Vector2.ONE * 0.35; mia.modulate.a = 1; mia.rotation = -0.35; mia.position.y += 260
+	var t := create_tween()
+	t.tween_property(mia, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(mia, "position", carta.position, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.parallel().tween_property(mia, "rotation", 0.0, 0.34)
+	t.tween_interval(0.16); t.tween_property(mia, "scale:x", 0.001, 0.13).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(mia.queue_free)
+	t.tween_property(carta, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------- contratto e proprietà ----------
 
-func apri(i: int) -> void:
+func apri(i: int, da := "") -> void:
 	if m.is_empty(): return
-	scheda = i; di_chi = ""; da_solo = false; _lato()
+	scheda = i; di_chi = ""; torna = da; da_solo = false; _lato()
 func _lato() -> void:
-	Stile.vuota(lato)
+	Stile.vuota(lato); foglio = null
 	main.tavolo.scarto = 0.0 if scheda < 0 and di_chi == "" else 1.0
 	if scheda < 0 and di_chi == "": lato.visible = false; return
-	var c := _contratto(scheda) if scheda >= 0 else _elenco(di_chi)
-	c.custom_minimum_size.x = 350
-	lato.add_child(c); lato.visible = true; lato.reset_size()
+	lato.add_child(_contratto(scheda) if scheda >= 0 else _elenco(di_chi)); lato.visible = true; lato.reset_size()
 	await get_tree().process_frame # i testi che vanno a capo sanno quanto sono alti solo dopo un giro
 	lato.reset_size()
-func _chiudi() -> Button: return Stile.tasto("×", func(): scheda = -1; di_chi = ""; _lato(), "Piano")
+func _chiudi() -> Button:
+	var b := Stile.tasto("×", func(): scheda = -1; di_chi = ""; _lato(), "Piano"); b.add_theme_font_size_override("font_size", 28); b.custom_minimum_size.x = 40
+	for st in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, Stile._liscio(Stile.CAMPO if st != "normal" else Color(Stile.CAMPO, 0.0), 0))
+	return b
+## Il timbro è appena caduto sul tabellone: la stessa impronta va sul contratto aperto.
+func _bolla(i: int) -> void:
+	if scheda != i or not is_instance_valid(foglio): return
+	foglio.get_parent().get_child(1).modulate.a = 0 # non è più libera
+	var strato := Control.new(); strato.mouse_filter = MOUSE_FILTER_IGNORE; foglio.add_child(strato)
+	var b := TextureRect.new(); b.texture = main.tavolo.impronta; b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; b.mouse_filter = MOUSE_FILTER_IGNORE; b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	strato.add_child(b); b.size = Vector2(280, 112); b.pivot_offset = b.size / 2; b.position = foglio.size * Vector2(0.5, 0.56) - b.size / 2 - Vector2(11, 11); b.rotation = -0.24
+	b.scale = Vector2.ONE * 1.5; b.modulate.a = 0.0
+	var t := create_tween().set_parallel(); t.tween_property(b, "scale", Vector2.ONE, 0.12).set_ease(Tween.EASE_IN); t.tween_property(b, "modulate:a", 1.0, 0.08)
 
 func _gestione(i: int) -> Array:
 	var p: Dictionary = m.partita.proprieta[str(i)]
@@ -294,61 +340,52 @@ func _gestione(i: int) -> Array:
 	elif puo("svuota", i) and p.case == 5: r.append(_tasto("Vendi tutto il gruppo", {"tipo": "svuotaGruppo", "casella": i}))
 	if puo("ipoteca", i): r.append(_tasto("Ipoteca +" + Stile.schei(mezza), {"tipo": "ipoteca", "casella": i}))
 	if puo("riscatta", i): r.append(_tasto("Riscatta -" + Stile.schei(mezza + ceili(mezza * main.dati.regole.interesseIpoteca - 0.0001)), {"tipo": "riscatta", "casella": i}, "Verde"))
-	for b in r: b.add_theme_font_size_override("font_size", 17)
+	for b in r: b.add_theme_font_size_override("font_size", 16)
 	return r
 
 func _contratto(i: int) -> Control:
 	var c := _casella(i)
-	var figli := [Stile.riga([Stile.largo(Stile.testo(c.nome, 28, Stile.K, Stile.titoli, true)), _chiudi()])]
-	if c.has("motto"): figli.append(Stile.testo(c.motto, 18, Stile.K, null, true))
-	if c.tipo == "tassa": figli.append(Stile.testo("Chi si ferma qui paga %s." % Stile.schei(c.importo), 20))
 	var p = m.partita.proprieta.get(str(i))
-	if p != null:
-		var fascia := ColorRect.new(); fascia.color = _tinta(i); fascia.custom_minimum_size.y = 16; figli.push_front(fascia)
-		var riga := func(a: String, b: String, ora: bool):
-			var r := Stile.riga([Stile.largo(Stile.testo(a, 18)), Stile.testo(b, 18, Stile.K, Stile.numeri)])
-			figli.append(Stile.pannello(r, Stile.GIALLO, 1, 3) if ora else r)
-		var sua: bool = p.di != null and not p.ipotecata
-		if c.tipo == "paese":
-			var intero: bool = sua and p.case == 0 and m.partita.affitti.get(str(i), 0) == c.affitti[0] * 2
-			riga.call("Affitto", Stile.schei(c.affitti[0]), sua and p.case == 0 and not intero)
-			riga.call("con il gruppo completo", Stile.schei(c.affitti[0] * 2), intero)
-			for k in range(1, 6): riga.call("con il capannone" if k == 5 else "con 1 casetta" if k == 1 else "con %d casette" % k, Stile.schei(c.affitti[k]), sua and p.case == k)
-			figli.append(Stile.testo("Ogni casetta costa %s." % Stile.schei(main.dati.gruppi[c.gruppo].costoCasa), 17))
-		elif c.tipo == "stazione":
-			for k in 4: riga.call("con 1 stazione" if k == 0 else "con %d stazioni" % (k + 1), Stile.schei(main.dati.regole.affittiStazioni[k]), sua and m.partita.affitti.get(str(i)) == main.dati.regole.affittiStazioni[k])
-		else:
-			for k in 2: riga.call("con 1 bolletta" if k == 0 else "con tutte e due", "%d volte i dadi" % main.dati.regole.moltiplicatoriSocieta[k], sua and m.partita.affitti.get(str(i)) == main.dati.regole.moltiplicatoriSocieta[k])
-		figli.append(Stile.filo())
-		figli.append(Stile.testo("Della banca: vale %s" % Stile.schei(c.prezzo) if p.di == null else ("È tua" if p.di == m.tu else "È di " + _g(p.di).nome) + (", ipotecata" if p.ipotecata else ""), 20))
-		if p.di == m.tu: figli.append_array(_gestione(i))
-	return Stile.colonna(figli, 7)
+	if p == null: # caselle che non si comprano
+		var figli := [Stile.riga([Stile.largo(Stile.testo(c.nome, 24, Stile.K, Stile.titoli, true)), _chiudi()])]
+		if c.has("motto"): figli.append(Stile.testo(c.motto, 18, Stile.K, null, true))
+		if c.tipo == "tassa": figli.append(Stile.testo("Chi si ferma qui paga %s." % Stile.schei(c.importo), 18, Stile.K, null, true))
+		if c.tipo in ["imprevisti", "probabilita"]: figli.append(Stile.testo("Chi si ferma qui pesca una carta.", 18, Stile.K, null, true))
+		var q := Stile.pannello(Stile.colonna(figli, 8), Stile.CARTA, 18, 18, 18); q.custom_minimum_size.x = Contratto.INTERO; return q
+	foglio = Contratto.intero(main.dati, i, p, m.partita.affitti.get(str(i), 0) if m.partita.affitti.get(str(i)) != null else 0)
+	var di: Control = Stile.testo("Libera: costa " + Stile.schei(c.prezzo), 18, Stile.K, Stile.titoli)
+	if p.di != null: di = Stile.riga([Stile.tondo(Icone.di(_p(p.di).pedina, 28), 34, _colore(p.di).lerp(Color.WHITE, 0.72)), Stile.testo("È tua" if p.di == m.tu else "È di " + _g(p.di).nome, 18, Stile.K, Stile.titoli)], 8)
+	var indietro := Stile.tasto("Tutte", func(): di_chi = torna; scheda = -1; _lato(), "Piano") if torna else null
+	var sotto := [Stile.riga([Stile.largo(di), indietro, _chiudi()], 4)]
+	if p.di == m.tu:
+		var f := HFlowContainer.new()
+		for b in _gestione(i): f.add_child(b)
+		if f.get_child_count(): sotto.append(f)
+		else: f.free()
+	return Stile.colonna([foglio, Stile.pannello(Stile.colonna(sotto, 8), Stile.CARTA, 12, 16, 12)], 10)
 
 func _elenco(id: String) -> Control:
 	var g := _g(id)
 	var s: Dictionary = m.partita
 	var sue := _sue(id)
-	var figli := [Stile.riga([Stile.largo(Stile.testo("Le tue proprietà" if id == m.tu else g.nome, 28, Stile.K, Stile.titoli)), _chiudi()]), Stile.testo("In tutto vale " + Stile.schei(s.patrimoni[id]), 18)]
-	var lista := VBoxContainer.new(); lista.add_theme_constant_override("separation", 6)
-	for i in sue:
-		var c := _casella(i)
-		var p: Dictionary = s.proprieta[str(i)]
-		var nota: String = "ipotecata" if p.ipotecata else "%d volte i dadi" % s.affitti[str(i)] if c.tipo == "societa" else "affitto " + Stile.schei(s.affitti[str(i)])
-		if p.case: nota = ("capannone" if p.case == 5 else "1 casetta" if p.case == 1 else "%d casette" % p.case) + ", " + nota
-		var fascia := ColorRect.new(); fascia.color = _tinta(i); fascia.custom_minimum_size = Vector2(12, 40)
-		var nome := Stile.tasto(c.nome, func(): apri(i), "Piano"); nome.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var righe := [nome, Stile.testo("  " + nota, 16, Color(Stile.K, 0.8))]
-		if id == m.tu:
-			var b := _gestione(i)
-			if not b.is_empty():
-				var f := HFlowContainer.new()
-				for x in b: f.add_child(x)
-				righe.append(f)
-		lista.add_child(Stile.riga([fascia, Stile.largo(Stile.colonna(righe, 1))]))
-	if sue.is_empty(): figli.append(Stile.testo("Non ha ancora niente." if id != m.tu else "Non hai ancora niente: fermati su un paese libero e compralo.", 18, Stile.K, null, true))
+	var figli := [Stile.riga([Stile.largo(Stile.testo("Le tue proprietà" if id == m.tu else g.nome, 24, Stile.K, Stile.titoli)), _chiudi()]), Stile.testo("In tutto vale " + Stile.schei(s.patrimoni[id]), 17, Color(Stile.K, 0.75))]
+	if sue.is_empty():
+		figli.append(Stile.testo("Non ha ancora niente." if id != m.tu else "Non hai ancora niente: fermati su un paese libero e compralo.", 18, Stile.K, null, true))
 	else:
-		var scorri := ScrollContainer.new(); scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scorri.custom_minimum_size.y = minf(520, sue.size() * 100); scorri.add_child(Stile.largo(lista)); figli.append(scorri)
-	return Stile.colonna(figli, 8)
+		var griglia := GridContainer.new(); griglia.columns = 2; griglia.add_theme_constant_override("h_separation", 12); griglia.add_theme_constant_override("v_separation", 14)
+		for i in sue:
+			var mini := _mini(i, 168); mini.mouse_default_cursor_shape = CURSOR_POINTING_HAND; mini.mouse_filter = MOUSE_FILTER_PASS
+			mini.gui_input.connect(func(e): if e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT: apri(i, id))
+			var tasti: Array = _gestione(i) if id == m.tu else []
+			for b in tasti: # sotto le carte piccole ci stanno solo tasti stretti
+				for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]: var q: StyleBoxFlat = b.get_theme_stylebox(st, b.theme_type_variation).duplicate() if b.is_inside_tree() else main.ui.theme.get_stylebox(st, b.theme_type_variation if b.theme_type_variation else &"Button").duplicate(); q.content_margin_left = 6; q.content_margin_right = 6; q.content_margin_top = 6; q.content_margin_bottom = 8; b.add_theme_stylebox_override(st, q)
+				b.add_theme_font_size_override("font_size", 15)
+			griglia.add_child(Stile.colonna([mini] + tasti, 6))
+		var bordo := MarginContainer.new(); for l in ["left", "right", "top", "bottom"]: bordo.add_theme_constant_override("margin_" + l, 7)
+		bordo.add_child(griglia)
+		var scorri := ScrollContainer.new(); scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scorri.add_child(bordo); figli.append(scorri)
+		var righe := ceili(sue.size() / 2.0); scorri.custom_minimum_size = Vector2(352, minf(560, righe * (205 if id == m.tu else 152)))
+	var p := Stile.pannello(Stile.colonna(figli, 8), Stile.CARTA, 18, 20, 18); p.custom_minimum_size.x = 380; return p
 
 # ---------- fine ----------
 
@@ -357,12 +394,12 @@ func _fine() -> void:
 	fine.visible = s.fase == "finita" and not classifica_chiusa
 	if not fine.visible: return
 	Stile.vuota(fine)
-	fine.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 3, Stile.K, 30, 30))
-	var figli := [_centrato("Vince %s!" % _g(s.vincitore).nome, 46, Stile.titoli), Stile.filo()]
+	fine.add_theme_stylebox_override("panel", Stile.riquadro(Stile.CARTA, 0, Stile.K, 32, 34, 28))
+	var figli := [_centrato("Vince %s!" % _g(s.vincitore).nome, 40, Stile.insegna)]
 	for k in s.classifica.size():
 		var c: Dictionary = s.classifica[k]
-		var r := Stile.riga([Stile.testo("%d" % (k + 1), 26, Stile.K, Stile.numeri), Icone.di(_p(c.id).pedina, 54), Stile.largo(Stile.testo(_g(c.id).nome, 24)), Stile.testo(Stile.schei(c.patrimonio) if c.patrimonio else "in bancarotta", 22, Stile.K, Stile.numeri)], 14)
-		r.custom_minimum_size.x = 460; figli.append(r)
+		var r := Stile.riga([Stile.centrato("%d" % (k + 1), 24, Stile.K, Stile.titoli), Stile.tondo(Icone.di(_p(c.id).pedina, 46), 54, _colore(c.id).lerp(Color.WHITE, 0.72)), Stile.largo(Stile.testo(_g(c.id).nome, 22, Stile.K, Stile.titoli)), Stile.testo(Stile.schei(c.patrimonio) if c.patrimonio else "in bancarotta", 22, Stile.K, Stile.titoli)], 14)
+		var riga := Stile.pannello(r, Stile.GIALLO if k == 0 else Stile.CAMPO, 11, 16, 0); riga.custom_minimum_size.x = 480; figli.append(riga)
 	figli.append(_fila([Stile.tasto("Rivincita", func(): main.rete.manda({"t": "rivincita"}), "Primo") if m.capo == m.tu else null, Stile.tasto("Guarda il tavolo", func(): classifica_chiusa = true; _fine()), Stile.tasto("Esci", main.esci, "Piano")]))
 	if m.capo != m.tu: figli.append(_centrato("La rivincita la fa partire chi ospita.", 17))
 	fine.add_child(Stile.colonna(figli, 12)); fine.reset_size()

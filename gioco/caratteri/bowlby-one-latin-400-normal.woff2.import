@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bxailara02xrb"
-path="res://.godot/imported/bodoni-moda-latin-700-normal.woff2-be4e97893b651a877c94cf89c580e6d3.fontdata"
+uid="uid://bgq7rqbslgsgn"
+path="res://.godot/imported/bowlby-one-latin-400-normal.woff2-156b35b53f376d6f5dc97550a621bf5b.fontdata"
 
 [deps]
 
-source_file="res://caratteri/bodoni-moda-latin-700-normal.woff2"
-dest_files=["res://.godot/imported/bodoni-moda-latin-700-normal.woff2-be4e97893b651a877c94cf89c580e6d3.fontdata"]
+source_file="res://caratteri/bowlby-one-latin-400-normal.woff2"
+dest_files=["res://.godot/imported/bowlby-one-latin-400-normal.woff2-156b35b53f376d6f5dc97550a621bf5b.fontdata"]
 
 [params]
 

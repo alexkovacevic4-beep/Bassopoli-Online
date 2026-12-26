@@ -181,7 +181,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
   /** Quanto dura nel gioco l'animazione degli eventi (stessi tempi di gioco/tavolo.gd). */
   function durataAnimazione(eventi) {
     return eventi.reduce((t, e) => t +
-      (e.tipo === 'dadi' ? 1900 : e.tipo === 'nebbia' ? 2200 : e.tipo === 'acquisto' || (e.tipo === 'aggiudicata' && e.chi) ? 1100 :
+      (e.tipo === 'dadi' ? 1900 : e.tipo === 'nebbia' ? 2200 : e.tipo === 'acquisto' || (e.tipo === 'aggiudicata' && e.chi) ? 2000 :
         e.tipo === 'muovi' ? Math.abs(e.passi) * Math.min(200, 2600 / Math.abs(e.passi)) + 300 : 0), 0);
   }
   const ritmo = st => T.bot * (VELOCITA[st.opzioni.velocita] || 1);

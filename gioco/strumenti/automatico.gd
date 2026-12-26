@@ -13,7 +13,7 @@ func _ready() -> void:
 	cartella = voci[-1]
 	if OS.get_environment("BASSOPOLI_FRETTA"): Engine.time_scale = float(OS.get_environment("BASSOPOLI_FRETTA"))
 	if voci[0] == "riprendi":
-		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": "prova", "indirizzo": "127.0.0.1:3100", "ospite": false, "quando": 0}}; main.menu()
+		if voci.size() > 2: main.preferenze.posti = {voci[1]: {"token": "prova", "indirizzo": "127.0.0.1:" + (OS.get_environment("PORTA") if OS.get_environment("PORTA") else "3100"), "ospite": false, "quando": 0}}; main.menu()
 		await _un_po(0.5); _premi(main.schermo, "Riprendi la partita")
 		if voci.size() > 2: # si guarda e basta
 			while not main.partita.visible: await _un_po(0.1)
@@ -56,8 +56,11 @@ func _scatta(nome: String) -> void:
 	viste[nome] = true; await _un_po(1.2); await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s-%s.png" % [cartella, voci[0], nome])
 func _process(_dt: float) -> void:
-	if not viste.has("timbro") and main.tavolo.get_children().any(func(n): return n is Label3D and n.scale.x < 1.01):
-		viste["timbro"] = true; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s-timbro.png" % [cartella, voci[0]])
+	if DisplayServer.get_name() != "headless" and not viste.has("timbro") and main.tavolo.scossa > 0.0:
+		
+		viste["timbro"] = true
+		for k in 4:
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s-timbro%d.png" % [cartella, voci[0], k]); await _un_po(0.2)
 	if voci[0] == "ospita" and main.occupato and main.partita.visible and main.tavolo.voluta.dist == 19.0 and not viste.has("dadi"): _scatta("dadi")
 func _gioca() -> void:
 	var p: Partita = main.partita
@@ -77,7 +80,7 @@ func _gioca() -> void:
 			var i: int = p.m.puoi.costruisci[0] if not main.occupato and not p.m.puoi.costruisci.is_empty() else -1
 			if i >= 0 and p._g(p.m.tu).soldi > 400: p.agisci({"tipo": "costruisci", "casella": i, "case": s.proprieta[str(i)].case}); mosse += 1; continue
 		if mosse == 12: p.apri(39); await _scatta("contratto"); p.apri(-1)
-		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button")).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica"])
+		var b := (_tutti(p.carta, "Button") + _tutti(p.azioni, "Button")).filter(func(x): return x.is_visible_in_tree() and not x.disabled and x.text not in ["Scelgo io", "Costruisci", "Classifica", "Tutte", "×"])
 		if b.is_empty() or p.inviato >= 0: continue
 		var quale: Button = b[0] if randf() < 0.75 else b.pick_random()
 		mosse += 1; quale.pressed.emit()

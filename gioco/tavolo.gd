@@ -2,6 +2,7 @@ class_name Tavolo
 extends Node3D
 ## Il tavolo in 3D: mostra lo stato della partita e ne anima gli eventi. Non conosce le regole, decide tutto il server.
 signal casella_toccata(i: int)
+signal timbrata(i: int) # il timbro ha appena toccato la carta
 const F := preload("res://forme.gd")
 const P := preload("res://pezzi.gd")
 const PANORAMA := {"mira": Vector3(0, 0, 1.0), "dist": 30.5, "alto": 56.0, "giro": 0.0}
@@ -36,7 +37,8 @@ var linea: Array = []
 var ponte_in := Vector2.ZERO
 var fumo: GPUParticles3D
 var nebbia: FogMaterial
-var titoli: Font
+var impronta: Texture2D # la scritta VENDUTO
+var scossa := 0.0
 
 func tavolo(p) -> Vector2: return Vector2(p[0], p[1]) * 9.0 / float(mappa.mappa) - Vector2(4.5, 4.5)
 func _immagine(nome: String) -> Texture2D:
@@ -53,7 +55,7 @@ func _pausa(s: float) -> void: await get_tree().create_timer(s).timeout
 func prepara(d: Dictionary, qualita: String) -> void:
 	dati = d
 	mappa = JSON.parse_string(FileAccess.get_file_as_string("res://dati/mappa.json"))
-	titoli = load("res://caratteri/bodoni-moda-latin-700-normal.woff2")
+	impronta = _immagine("venduto.png")
 	var f := FileAccess.open("res://dati/dadi.bin", FileAccess.READ)
 	lanci = f.get_var(); f.close()
 	_luci(); _piano(); _paesaggio(); _pezzi()
@@ -71,8 +73,8 @@ func _luci() -> void:
 	amb.background_mode = Environment.BG_SKY; amb.sky = cielo
 	amb.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	amb.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	amb.tonemap_mode = Environment.TONE_MAPPER_ACES; amb.tonemap_white = 6.0
-	amb.adjustment_enabled = true; amb.adjustment_saturation = 1.22
+	amb.tonemap_mode = Environment.TONE_MAPPER_LINEAR # così i colori restano quelli disegnati, senza sbiadire
+	amb.adjustment_enabled = true; amb.adjustment_saturation = 1.14
 	amb.sdfgi_min_cell_size = 0.06; amb.sdfgi_cascades = 6; amb.sdfgi_use_occlusion = true; amb.sdfgi_energy = 0.55; amb.sdfgi_bounce_feedback = 0.3
 	amb.ssao_radius = 0.5; amb.ssao_intensity = 2.2; amb.ssil_radius = 1.6
 	amb.ssr_max_steps = 96; amb.ssr_fade_out = 4.0
@@ -81,7 +83,7 @@ func _luci() -> void:
 	var e := WorldEnvironment.new(); e.environment = amb
 	add_child(e)
 	var lampada := SpotLight3D.new()
-	lampada.position = Vector3(7.5, 11.5, -6.0); lampada.light_color = Color("#ffe6c8"); lampada.light_energy = 13.5
+	lampada.position = Vector3(7.5, 11.5, -6.0); lampada.light_color = Color("#fff8ee"); lampada.light_energy = 9.0
 	lampada.spot_range = 45; lampada.spot_angle = 48; lampada.spot_attenuation = 1.0; lampada.spot_angle_attenuation = 1.6
 	lampada.light_size = 0.35; lampada.light_specular = 0.5; lampada.shadow_enabled = true; lampada.shadow_bias = 0.02; lampada.shadow_normal_bias = 0.6
 	add_child(lampada); lampada.look_at(Vector3.ZERO, Vector3.FORWARD)
@@ -114,9 +116,9 @@ func _piano() -> void:
 	var piano := PlaneMesh.new(); piano.size = Vector2(90, 90)
 	var legno := ShaderMaterial.new(); legno.shader = load("res://legno.gdshader")
 	add_child(P.pezzo(piano, legno, Vector3(0, -0.42, 0)))
-	add_child(P.pezzo(F.scatola(Vector3(12.36, 0.41, 12.36), 0.07, 5), P.mat("legno", Color("#2b5563")), Vector3(0, -0.215, 0)))
+	add_child(P.pezzo(F.scatola(Vector3(12.36, 0.41, 12.36), 0.07, 5), P.mat("legno", Color("#c8141c")), Vector3(0, -0.215, 0)))
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = _immagine("carta.png"); m.roughness = 0.46; m.metallic_specular = 0.4
+	m.albedo_texture = _immagine("carta.png"); m.roughness = 0.62; m.metallic_specular = 0.22
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var foglio := PlaneMesh.new(); foglio.size = Vector2(12, 12)
 	add_child(P.pezzo(foglio, m))
@@ -135,8 +137,8 @@ func _paesaggio() -> void:
 	for i in range(1, mappa.colli.size()):
 		var y0: float = livelli[i] * 0.12
 		add_child(P.pezzo(F.sagoma(PackedVector2Array(mappa.colli[i].punti.map(tavolo)), y0 - 0.02, y0 + 0.12, 0.03), P.mat("carta", Color(mappa.colli[i].colore))))
-	var mattone := P.mat("carta", Color("#d59a7c"))
-	var tegole := P.mat("carta", Color("#a8392c"))
+	var mattone := P.mat("carta", Color("#f2a06c"))
+	var tegole := P.mat("carta", Color("#e8301f"))
 	var intonaco := P.mat("carta", P.CARTA)
 	var luce := P.mat("luce", Color("#ffb347"))
 	var porta := P.mat("legno", Color("#3c2415"))
@@ -151,9 +153,9 @@ func _paesaggio() -> void:
 	for i in 5:
 		var h := 0.62 + (i * 7 % 5) * 0.06
 		var t := tavolo([658 + i * 23, 120 - i * 3])
-		add_child(P.pezzo(P.palla(0.09), P.mat("pelo", Color("#2f5b36")), Vector3(t.x, h * 0.38 + 0.04, t.y), Vector3.ZERO, Vector3(1, h * 4.0, 1))); add_child(P.asta(Vector3(t.x, 0, t.y), Vector3(t.x, 0.12, t.y), 0.014, porta))
+		add_child(P.pezzo(P.palla(0.09), P.mat("pelo", Color("#1f9a45")), Vector3(t.x, h * 0.38 + 0.04, t.y), Vector3.ZERO, Vector3(1, h * 4.0, 1))); add_child(P.asta(Vector3(t.x, 0, t.y), Vector3(t.x, 0.12, t.y), 0.014, porta))
 	for q in [["imprevisti.png", -3.55, 0.05], ["probabilita.png", 3.55, -0.04]]:
-		for k in 9: _metti(P.pezzo(F.scatola(Vector3(1.05, 0.024, 1.4), 0.008, 2), P.mat("carta", P.CARTA)), q[1] + sin(k * 2.3) * 0.012, 3.5 + cos(k * 1.7) * 0.012, q[2] + sin(k * 3.1) * 0.02, 0.014 + k * 0.026)
+		for k in 9: _metti(P.pezzo(F.scatola(Vector3(1.05, 0.024, 1.4), 0.008, 2), P.mat("carta", P.CARTA if k % 2 else Color("#f7941d") if q[1] < 0 else Color("#35b4f0"))), q[1] + sin(k * 2.3) * 0.012, 3.5 + cos(k * 1.7) * 0.012, q[2] + sin(k * 3.1) * 0.02, 0.014 + k * 0.026)
 		var dm := StandardMaterial3D.new(); dm.albedo_texture = _immagine(q[0]); dm.roughness = 0.35
 		var dp := PlaneMesh.new(); dp.size = Vector2(1.03, 1.38)
 		_metti(P.pezzo(dp, dm), q[1] + sin(8 * 2.3) * 0.012, 3.5 + cos(8 * 1.7) * 0.012, q[2] + sin(8 * 3.1) * 0.02, 0.2355)
@@ -169,8 +171,8 @@ func _pezzi() -> void:
 	carrozze = P.carrozze()
 	for c in carrozze: _metti(c, 0, 0, 0, 0, 1.2); c.visible = false
 	fumo = _sbuffi(60, 1.6, false); add_child(fumo)
-	_metti(P.pezzo(F.disco(1.05, 0.12, 0.03, 64), P.mat("carta", Color("#7a2a20"))), 8.3, -4.6, 0, -0.36)
-	_metti(P.pezzo(F.disco(0.9, 0.13, 0.02, 64), P.mat("carta", Color("#e9dfc6"))), 8.3, -4.6, 0, -0.36)
+	_metti(P.pezzo(F.disco(1.05, 0.12, 0.03, 64), P.mat("carta", Color("#c8141c"))), 8.3, -4.6, 0, -0.36)
+	_metti(P.pezzo(F.disco(0.9, 0.13, 0.02, 64), P.mat("carta", Color("#fff3d6"))), 8.3, -4.6, 0, -0.36)
 	_metti(P.bicchiere(), 8.3, -4.6, 0.9, -0.29, 5.6)
 	var v := FogVolume.new(); v.size = Vector3(17, 1.5, 17); v.position.y = 0.35
 	nebbia = FogMaterial.new(); nebbia.density = 0.0; nebbia.albedo = Color("#dfe8ea"); nebbia.edge_fade = 0.35; nebbia.height_falloff = 1.6
@@ -278,7 +280,7 @@ func _segna(i: int, p: Dictionary, colore) -> void:
 var timbri: FontFile
 func _scritta(testo: String, grande: int, colore: Color, dove: Vector3, storta := 0.0) -> Label3D:
 	if timbri == null: # copia del carattere con le mipmap, se no da lontano sgrana
-		timbri = Stile.testi.duplicate(); timbri.generate_mipmaps = true
+		timbri = Stile.titoli.duplicate(); timbri.generate_mipmaps = true
 	var l := Label3D.new(); l.text = testo; l.font = timbri; l.font_size = grande; l.pixel_size = 0.0048; l.modulate = colore; l.outline_size = 0
 	l.position = dove; l.rotation = Vector3(-PI / 2, storta, 0); l.shaded = false
 	return l
@@ -389,16 +391,29 @@ func _caigo(id: String) -> void:
 	await _pausa(1.3)
 	var t := create_tween(); t.tween_property(nebbia, "density", 0.0, 1.6); t.tween_callback(func(): amb.volumetric_fog_enabled = false)
 
+## Un timbro vero: scende sulla casella, preme, si rialza e lascia l'inchiostro. Dura 2 secondi.
 func _timbra(i: int) -> void:
 	var c: Dictionary = mappa.caselle[i]
-	inquadra(Vector3(c.x * 0.75, 0, c.z * 0.75), 14.0, 46.0)
-	var l := _scritta("VENDUTO", 96, Color("#b3231c"), Vector3(c.x, 0.55, c.z), 0.35)
-	l.no_depth_test = true; l.render_priority = 5; l.outline_size = 14; l.outline_modulate = Color(P.CARTA, 0.92); l.outline_render_priority = 4
-	add_child(l); l.scale = Vector3.ONE * 2.6
+	# verso il centro del tabellone, così non schiaccia la pedina di chi compra
+	var dove := Vector3(c.x - c.fuori[0] * 0.52, 0, c.z - c.fuori[1] * 0.4)
+	inquadra(Vector3(c.x * 0.9, 0.2, c.z * 0.9), 9.8, 63.0)
+	var n := P.timbro(); add_child(n)
+	n.position = dove + Vector3(0.5, 3.4, 0.5); n.rotation = Vector3(0.25, 0.5, -0.2)
 	var t := create_tween()
-	t.tween_property(l, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(1.2); t.tween_property(l, "modulate:a", 0.0, 0.4); t.parallel().tween_property(l, "outline_modulate:a", 0.0, 0.4); t.tween_callback(l.queue_free)
-	await _pausa(1.1)
+	t.tween_property(n, "position", dove + Vector3(0, 0.95, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.parallel().tween_property(n, "rotation", Vector3(0, 0.14, 0), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(n, "position", dove, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await t.finished
+	var foglio := PlaneMesh.new(); foglio.size = Vector2(0.96, 0.384)
+	var m := StandardMaterial3D.new(); m.albedo_texture = impronta; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(0.96, 0.94, 0.94); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.render_priority = 2; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var segno := P.pezzo(foglio, m, dove + Vector3(0, 0.014, 0), Vector3(0, 0.14, 0)); segno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(segno)
+	scossa = 1.0; timbrata.emit(i)
+	for k in [-1.0, 1.0]: _nuvola(dove + Vector3(k * 0.5, 0.05, 0.1))
+	var su := create_tween()
+	su.tween_property(n, "scale", Vector3(1.04, 0.86, 1.04), 0.05); su.tween_property(n, "scale", Vector3.ONE, 0.12)
+	su.tween_property(n, "position", dove + Vector3(0.5, 3.6, 0.7), 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); su.parallel().tween_property(n, "rotation", Vector3(0.3, 0.5, -0.25), 0.42)
+	su.tween_callback(n.queue_free)
+	var via := create_tween(); via.tween_interval(7.0); via.tween_property(m, "albedo_color:a", 0.0, 1.0); via.tween_callback(segno.queue_free)
+	await _pausa(1.39)
 
 func treno(i: int) -> void:
 	if corsa >= 0: return
@@ -445,6 +460,8 @@ func _process(dt: float) -> void:
 	var di: float = vista.dist * (1.0 if vetrina else zoom)
 	occhio.position = vista.mira + Vector3(sin(gi) * cos(al), sin(al), cos(gi) * cos(al)) * di
 	occhio.look_at(vista.mira)
+	if scossa > 0.01: # il colpo del timbro
+		occhio.position += Vector3(sin(tempo * 71.0), sin(tempo * 93.0), 0) * 0.05 * scossa; scossa *= exp(-dt * 9.0)
 	occhio.h_offset = lerpf(occhio.h_offset, 0.0 if vetrina else scarto * di * 0.052, k)
 	attributi.dof_blur_far_enabled = vetrina and livello == "alta"
 	attributi.dof_blur_amount = 0.07; attributi.dof_blur_far_distance = di * 1.25; attributi.dof_blur_far_transition = di * 0.8

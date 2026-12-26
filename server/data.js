@@ -21,14 +21,14 @@ const regole = {
 
 // colore = tinta della fascia sul tabellone; costoCasa = prezzo di una casetta (e del capannone)
 const gruppi = {
-  marrone:   { nome: 'Marrone',   colore: '#c09a7b', costoCasa: 50 },
-  azzurro:   { nome: 'Azzurro',   colore: '#93cbe0', costoCasa: 50 },
-  rosa:      { nome: 'Rosa',      colore: '#e6a9c0', costoCasa: 100 },
-  arancione: { nome: 'Arancione', colore: '#eba85f', costoCasa: 100 },
-  rosso:     { nome: 'Rosso',     colore: '#dc8373', costoCasa: 150 },
-  giallo:    { nome: 'Giallo',    colore: '#ecd36a', costoCasa: 150 },
-  verde:     { nome: 'Verde',     colore: '#8dbb88', costoCasa: 200 },
-  blu:       { nome: 'Blu',       colore: '#8c9fd0', costoCasa: 200 }
+  marrone:   { nome: 'Marrone',   colore: '#955436', costoCasa: 50 },
+  azzurro:   { nome: 'Azzurro',   colore: '#8fd6f7', costoCasa: 50 },
+  rosa:      { nome: 'Rosa',      colore: '#e0389a', costoCasa: 100 },
+  arancione: { nome: 'Arancione', colore: '#f7941d', costoCasa: 100 },
+  rosso:     { nome: 'Rosso',     colore: '#ed1b24', costoCasa: 150 },
+  giallo:    { nome: 'Giallo',    colore: '#ffe100', costoCasa: 150 },
+  verde:     { nome: 'Verde',     colore: '#1fb25a', costoCasa: 200 },
+  blu:       { nome: 'Blu',       colore: '#0b6fc4', costoCasa: 200 }
 };
 
 /*
@@ -138,12 +138,12 @@ const probabilita = [
 
 // Il colore segna le proprietà di chi usa la pedina. I disegni sono in public/disegni.js.
 const pedine = [
-  { id: 'trattore', nome: 'Trattore', colore: '#2c6a3c' },
-  { id: 'spritz', nome: 'Spritz', colore: '#c2500f' },
-  { id: 'nutria', nome: 'Nutria', colore: '#6d4527' },
-  { id: 'bici', nome: 'Bici della nonna', colore: '#a8285a' },
-  { id: 'panda', nome: 'Panda 4x4', colore: '#25669e' },
-  { id: 'zanzara', nome: 'Zanzara', colore: '#58408a' }
+  { id: 'trattore', nome: 'Trattore', colore: '#1e9e46' },
+  { id: 'spritz', nome: 'Spritz', colore: '#ff6a13' },
+  { id: 'nutria', nome: 'Nutria', colore: '#8d5427' },
+  { id: 'bici', nome: 'Bici della nonna', colore: '#e3246f' },
+  { id: 'panda', nome: 'Panda 4x4', colore: '#1479e0' },
+  { id: 'zanzara', nome: 'Zanzara', colore: '#7c3fd9' }
 ];
 
 const nomiBot = ['Bepi', 'Toni', 'Marisa', 'Gigi', 'Nane', 'Rosetta', 'Ciano', 'Wilma'];

@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d0kllg5nyhn0q"
-path="res://.godot/imported/bodoni-moda-latin-600-italic.woff2-38cc47bacaa0676c54c6fbb35e552fa9.fontdata"
+uid="uid://8b6xtu57w8qm"
+path="res://.godot/imported/barlow-condensed-latin-600-normal.woff2-d918203f84c7df089bfc2d4aa5a7a260.fontdata"
 
 [deps]
 
-source_file="res://caratteri/bodoni-moda-latin-600-italic.woff2"
-dest_files=["res://.godot/imported/bodoni-moda-latin-600-italic.woff2-38cc47bacaa0676c54c6fbb35e552fa9.fontdata"]
+source_file="res://caratteri/barlow-condensed-latin-600-normal.woff2"
+dest_files=["res://.godot/imported/barlow-condensed-latin-600-normal.woff2-d918203f84c7df089bfc2d4aa5a7a260.fontdata"]
 
 [params]
 

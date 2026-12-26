@@ -21,7 +21,7 @@ void fragment() {
 	vec3 l = legno(p);
 	float e = 0.012;
 	vec3 n = normalize(vec3((l.x - legno(p + vec2(e, 0)).x) * 0.35, e * 9.0, (l.x - legno(p + vec2(0, e)).x) * 0.35));
-	vec3 scuro = vec3(0.075, 0.032, 0.014), chiaro = vec3(0.30, 0.150, 0.066);
+	vec3 scuro = vec3(0.120, 0.045, 0.016), chiaro = vec3(0.46, 0.215, 0.080);
 	vec3 c = mix(scuro, chiaro, smoothstep(0.22, 0.72, l.z)) * mix(0.72, 1.18, l.y);
 	float usura = fbm(p * 0.35);
 	ALBEDO = c * mix(0.25, 1.0, smoothstep(0.35, 0.8, l.x)) * mix(0.85, 1.12, usura);

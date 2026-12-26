@@ -1,5 +1,5 @@
 {
- "impronta": "05847249a2c5",
+ "impronta": "2c50febf8de4",
  "regole": {
   "soldiIniziali": 1500,
   "stipendioVia": 200,
@@ -23,42 +23,42 @@
  "gruppi": {
   "marrone": {
    "nome": "Marrone",
-   "colore": "#c09a7b",
+   "colore": "#955436",
    "costoCasa": 50
   },
   "azzurro": {
    "nome": "Azzurro",
-   "colore": "#93cbe0",
+   "colore": "#8fd6f7",
    "costoCasa": 50
   },
   "rosa": {
    "nome": "Rosa",
-   "colore": "#e6a9c0",
+   "colore": "#e0389a",
    "costoCasa": 100
   },
   "arancione": {
    "nome": "Arancione",
-   "colore": "#eba85f",
+   "colore": "#f7941d",
    "costoCasa": 100
   },
   "rosso": {
    "nome": "Rosso",
-   "colore": "#dc8373",
+   "colore": "#ed1b24",
    "costoCasa": 150
   },
   "giallo": {
    "nome": "Giallo",
-   "colore": "#ecd36a",
+   "colore": "#ffe100",
    "costoCasa": 150
   },
   "verde": {
    "nome": "Verde",
-   "colore": "#8dbb88",
+   "colore": "#1fb25a",
    "costoCasa": 200
   },
   "blu": {
    "nome": "Blu",
-   "colore": "#8c9fd0",
+   "colore": "#0b6fc4",
    "costoCasa": 200
   }
  },
@@ -782,32 +782,32 @@
   {
    "id": "trattore",
    "nome": "Trattore",
-   "colore": "#2c6a3c"
+   "colore": "#1e9e46"
   },
   {
    "id": "spritz",
    "nome": "Spritz",
-   "colore": "#c2500f"
+   "colore": "#ff6a13"
   },
   {
    "id": "nutria",
    "nome": "Nutria",
-   "colore": "#6d4527"
+   "colore": "#8d5427"
   },
   {
    "id": "bici",
    "nome": "Bici della nonna",
-   "colore": "#a8285a"
+   "colore": "#e3246f"
   },
   {
    "id": "panda",
    "nome": "Panda 4x4",
-   "colore": "#25669e"
+   "colore": "#1479e0"
   },
   {
    "id": "zanzara",
    "nome": "Zanzara",
-   "colore": "#58408a"
+   "colore": "#7c3fd9"
   }
  ],
  "nomiBot": [

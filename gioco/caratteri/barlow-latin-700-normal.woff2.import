@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://b5cf3css08w1k"
-path="res://.godot/imported/archivo-narrow-latin.woff2-24a0017949ff8e71dfdbed053552751b.fontdata"
+uid="uid://bh5moiskmkrlb"
+path="res://.godot/imported/barlow-latin-700-normal.woff2-fc5c2a7b06436467d4b6e781655ddf04.fontdata"
 
 [deps]
 
-source_file="res://caratteri/archivo-narrow-latin.woff2"
-dest_files=["res://.godot/imported/archivo-narrow-latin.woff2-24a0017949ff8e71dfdbed053552751b.fontdata"]
+source_file="res://caratteri/barlow-latin-700-normal.woff2"
+dest_files=["res://.godot/imported/barlow-latin-700-normal.woff2-fc5c2a7b06436467d4b6e781655ddf04.fontdata"]
 
 [params]
 

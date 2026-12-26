@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 // L'Adige come resina colata: UV.x attraversa il fiume, UV.y segue la corrente.
-uniform vec3 fondo : source_color = vec3(0.10, 0.33, 0.44);
-uniform vec3 riva : source_color = vec3(0.42, 0.70, 0.80);
+uniform vec3 fondo : source_color = vec3(0.02, 0.40, 0.78);
+uniform vec3 riva : source_color = vec3(0.30, 0.78, 1.0);
 uniform float veloce = 0.35;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float rumore(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }

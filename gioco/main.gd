@@ -34,7 +34,7 @@ func _ready() -> void:
 	ui.theme = Stile.tema(); ui.set_anchors_preset(Control.PRESET_FULL_RECT); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; strato.add_child(ui)
 	schermo.set_anchors_preset(Control.PRESET_FULL_RECT); schermo.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(schermo)
 	partita = Partita.new(self); ui.add_child(partita)
-	linea = Stile.pannello(Stile.testo("Linea persa: mi ricollego da solo…", 20, Color.WHITE), Stile.K); linea.visible = false
+	linea = Stile.pannello(Stile.testo("Linea persa: mi ricollego da solo…", 18, Color.WHITE, Stile.titoli), Stile.ROSSO); linea.visible = false
 	linea.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 14); linea.grow_horizontal = Control.GROW_DIRECTION_BOTH; ui.add_child(linea)
 	avvisi.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 70); avvisi.grow_horizontal = Control.GROW_DIRECTION_BOTH; avvisi.alignment = BoxContainer.ALIGNMENT_BEGIN; avvisi.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(avvisi)
 	var icone := Icone.new(); add_child(icone)
@@ -47,7 +47,7 @@ func salva() -> void:
 	var f := FileAccess.open(archivio, FileAccess.WRITE)
 	f.store_string(JSON.stringify(preferenze, "\t")); f.close()
 func avviso(t: String) -> void:
-	var p := Stile.pannello(Stile.testo(t, 20, Color.WHITE), Stile.K, 2, 12); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p := Stile.pannello(Stile.testo(t, 18, Color.WHITE, Stile.titoli), Stile.K, 14); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	avvisi.add_child(p)
 	if avvisi.get_child_count() > 3: avvisi.get_child(0).queue_free()
 	await get_tree().create_timer(4.0).timeout
@@ -147,11 +147,14 @@ func _foglio(figli: Array, largo := 520, alto := 56) -> void:
 	margine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var c := Stile.colonna(figli, 14 if alto > 40 else 9); c.custom_minimum_size.x = largo
 	var scorri := ScrollContainer.new(); scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scorri.add_child(Stile.largo(c))
-	var p := Stile.pannello(scorri, Stile.CARTA, 3, 30 if alto > 40 else 22); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.custom_minimum_size.x = largo + 60
-	margine.add_child(p); schermo.add_child(margine)
+	var p := Stile.pannello(scorri, Stile.CARTA, 30 if alto > 40 else 22, 28, 30); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.custom_minimum_size.x = largo + 60
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; margine.add_child(p); schermo.add_child(margine)
+	# il pannello è alto quanto serve, ma mai più della finestra
+	var misura := func(): scorri.custom_minimum_size.y = minf(c.get_combined_minimum_size().y, ui.size.y - alto * 2 - 62)
+	c.minimum_size_changed.connect(misura); margine.resized.connect(misura); misura.call()
 
 func attesa(t: String) -> void:
-	_foglio([Stile.testo("Bassopoli", 72, Stile.K, Stile.titoli), Stile.testo(t, 24), Stile.tasto("Annulla", func(): rete.chiudi(); Ospite.spegni(); menu())])
+	_foglio([Stile.logo(56), Stile.testo(t, 22), Stile.tasto("Annulla", func(): rete.chiudi(); Ospite.spegni(); menu())])
 
 func menu() -> void:
 	partita.nascondi(); tavolo.vetrina = true; stanza = {}; codice = ""
@@ -180,8 +183,8 @@ func menu() -> void:
 		else: _vai(dove, {"t": "entra", "codice": c, "nome": preferenze.nome, "pedina": preferenze.pedina})
 	campo.text_submitted.connect(func(_t): entra.call())
 	var salvati: Array = preferenze.posti.keys(); salvati.sort_custom(func(a, b): return preferenze.posti[a].quando > preferenze.posti[b].quando)
-	var figli := [Stile.testo("Bassopoli", 80, Stile.K, Stile.titoli), Stile.testo("Il gioco della Bassa padovana e vicentina", 20, Color(Stile.K, 0.75)), Stile.filo(),
-		Stile.testo("Il tuo nome", 18), nome, Stile.testo("La tua pedina", 18), scelte]
+	var figli := [Stile.logo(56), Stile.testo("Il gioco della Bassa padovana e vicentina", 18, Color(Stile.K, 0.75)), Stile.filo(),
+		Stile.testo("Il tuo nome", 17, Stile.K, Stile.titoli), nome, Stile.testo("La tua pedina", 17, Stile.K, Stile.titoli), scelte]
 	for c in salvati.slice(0, 2): figli.append(Stile.tasto("Riprendi la partita " + c, func(): _riprendi(c), "Giallo"))
 	figli.append_array([Stile.tasto("Ospita una partita", ospita, "Primo"), Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]),
 		Stile.riga([_tasto_qualita(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
@@ -206,9 +209,10 @@ func _tasto_qualita() -> Button:
 
 func _scelta_pedina(p: Dictionary, gruppo: ButtonGroup, scelta: bool, libera: bool, fai: Callable) -> Button:
 	var b := Button.new(); b.toggle_mode = true; b.button_group = gruppo; b.set_pressed_no_signal(scelta); b.disabled = not libera
-	b.custom_minimum_size = Vector2(82, 88); b.tooltip_text = p.nome if libera else p.nome + ": già presa"
+	b.custom_minimum_size = Vector2(78, 84); b.tooltip_text = p.nome if libera else p.nome + ": già presa"
 	b.icon = Icone.foto.get(p.id); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for q in [["normal", Stile.CAMPO, 2], ["hover", Color(Stile.GIALLO, 0.5), 2], ["pressed", Stile.GIALLO, 4], ["hover_pressed", Stile.GIALLO, 4], ["disabled", Color(0.7, 0.7, 0.7, 0.4), 1]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], q[2], Stile.K, 4, 0))
+	var suo := Color(p.colore)
+	for q in [["normal", Stile.CAMPO, 0], ["hover", suo.lerp(Color.WHITE, 0.72), 0], ["pressed", suo.lerp(Color.WHITE, 0.72), 4], ["hover_pressed", suo.lerp(Color.WHITE, 0.72), 4], ["disabled", Color(Stile.CAMPO, 0.5), 0]]: b.add_theme_stylebox_override(q[0], Stile.riquadro(q[1], q[2], suo, 5, 0, 16))
 	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.25))
 	b.pressed.connect(fai)
 	return b
@@ -223,12 +227,12 @@ func sala() -> void:
 	var capo: bool = stanza.capo == stanza.tu
 	var n: int = stanza.giocatori.size()
 	var o: Dictionary = stanza.opzioni
-	var figli := [Stile.testo("Chi gioca?", 36, Stile.K, Stile.titoli),
-		Stile.riga([Stile.testo("Codice", 20), Stile.testo(stanza.codice, 40, Stile.ROSSO, Stile.numeri), Stile.tasto("Copia l'invito", func(): DisplayServer.clipboard_set(invito()); avviso("Invito copiato: mandalo ai tuoi amici."))], 16)]
+	var figli := [Stile.testo("Chi gioca?", 34, Stile.K, Stile.titoli),
+		Stile.riga([Stile.testo("Codice", 18), Stile.pannello(Stile.testo(stanza.codice, 32, Stile.K, Stile.titoli), Stile.GIALLO, 10, 12, 0), Stile.tasto("Copia l'invito", func(): DisplayServer.clipboard_set(invito()); avviso("Invito copiato: mandalo ai tuoi amici."))], 16)]
 	if capo:
 		var tunnel := LineEdit.new(); tunnel.text = preferenze.tunnel; tunnel.placeholder_text = "vuoto: solo in casa"; tunnel.add_theme_font_size_override("font_size", 17)
 		tunnel.text_changed.connect(func(t): preferenze.tunnel = t.strip_edges(); salva())
-		figli.append(Stile.riga([Stile.testo("Indirizzo playit.gg, per giocare via internet", 17, Color(Stile.K, 0.8)), Stile.largo(tunnel)]))
+		figli.append(Stile.riga([Stile.testo("Indirizzo playit.gg, per internet", 17, Color(Stile.K, 0.8)), Stile.largo(tunnel)]))
 	figli.append(Stile.filo())
 	for g in stanza.giocatori:
 		var note: Array = []
@@ -236,8 +240,8 @@ func sala() -> void:
 		if g.id == stanza.tu: note.append("tu")
 		if g.id == stanza.capo: note.append("ospita")
 		if not g.collegato: note.append("scollegato")
-		figli.append(Stile.riga([Icone.di(g.pedina, 44), Stile.largo(Stile.testo(g.nome, 23)), Stile.testo(", ".join(note), 18, Color(Stile.K, 0.7)),
-			Stile.tasto("×", func(): rete.manda({"t": "togli", "id": g.id}), "Piano") if capo and g.id != stanza.tu else null]))
+		figli.append(Stile.riga([Stile.tondo(Icone.di(g.pedina, 36), 42, tavolo.colore_di(g.pedina).lerp(Color.WHITE, 0.72)), Stile.largo(Stile.testo(g.nome, 20, Stile.K, Stile.titoli)), Stile.testo(", ".join(note), 16, Color(Stile.K, 0.7)),
+			Stile.tasto("Togli", func(): rete.manda({"t": "togli", "id": g.id}), "Piano") if capo and g.id != stanza.tu else null]))
 	if capo and n < 6: figli.append(Stile.tasto("Aggiungi un bot", func(): rete.manda({"t": "aggiungiBot"})))
 	var scelte := HBoxContainer.new(); scelte.add_theme_constant_override("separation", 5)
 	var gruppo := ButtonGroup.new()
@@ -246,16 +250,18 @@ func sala() -> void:
 		for g in stanza.giocatori: if g.pedina == p.id: di = g.id
 		var b := _scelta_pedina(p, gruppo, di == stanza.tu, di == null or di == stanza.tu, func(): preferenze.pedina = p.id; salva(); rete.manda({"t": "cambia", "pedina": p.id}))
 		b.custom_minimum_size = Vector2(62, 62); scelte.add_child(b)
-	figli.append_array([Stile.testo("La tua pedina", 18), scelte, Stile.filo()])
+	figli.append_array([Stile.testo("La tua pedina", 17, Stile.K, Stile.titoli), scelte, Stile.filo()])
 	for v in [["Quanto si gioca", "giri", [[0, "A oltranza"], [10, "10 giri"], [20, "20 giri"], [30, "30 giri"]]], ["Tempo per le aste", "asta", [[8, "8 s"], [15, "15 s"], [25, "25 s"]]], ["Passo dei bot", "velocita", [["calma", "Calmo"], ["normale", "Normale"], ["svelta", "Svelto"]]]]:
 		var r := Stile.riga([Stile.largo(Stile.testo(v[0], 18))], 4)
 		for x in v[2]:
 			var b := Stile.tasto(x[1], func(): rete.manda({"t": "opzioni", "opzioni": {v[1]: x[0]}}), "Piano", capo)
-			if o[v[1]] == x[0]: b.add_theme_stylebox_override("normal", Stile.riquadro(Stile.GIALLO, 2, Stile.K, 5, 0)); b.add_theme_stylebox_override("disabled", Stile.riquadro(Stile.GIALLO, 2, Stile.K, 5, 0))
-			b.add_theme_color_override("font_disabled_color", Stile.K)
+			if o[v[1]] == x[0]: 
+				for st in ["normal", "hover", "disabled"]: b.add_theme_stylebox_override(st, Stile._liscio(Stile.K, 6))
+				for q in ["font_color", "font_hover_color", "font_disabled_color"]: b.add_theme_color_override(q, Color.WHITE)
+			else: b.add_theme_color_override("font_disabled_color", Color(Stile.K, 0.6))
 			r.add_child(b)
 		figli.append(r)
 	if capo: figli.append(Stile.tasto("Comincia la partita" if n > 1 else "Aspetta qualcuno o aggiungi un bot", func(): rete.manda({"t": "avvia"}), "Primo", n > 1))
-	else: figli.append(Stile.testo("Quando ci siete tutti, chi ospita fa partire la partita.", 19, Stile.K, null, true))
+	else: figli.append(Stile.testo("Quando ci siete tutti, chi ospita fa partire la partita.", 18, Stile.K, null, true))
 	figli.append(Stile.tasto("Esci dalla stanza", esci, "Piano"))
 	_foglio(figli, 600, 20)

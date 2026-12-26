@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d42il65jxngk"
-path="res://.godot/imported/courier-prime-latin-700-normal.woff2-cbb7beebf8200f62c9316b64c0cabb2a.fontdata"
+uid="uid://d2wiqapddykc6"
+path="res://.godot/imported/barlow-latin-500-normal.woff2-1eaedc8dbc93d10e44f0d8601a852849.fontdata"
 
 [deps]
 
-source_file="res://caratteri/courier-prime-latin-700-normal.woff2"
-dest_files=["res://.godot/imported/courier-prime-latin-700-normal.woff2-cbb7beebf8200f62c9316b64c0cabb2a.fontdata"]
+source_file="res://caratteri/barlow-latin-500-normal.woff2"
+dest_files=["res://.godot/imported/barlow-latin-500-normal.woff2-1eaedc8dbc93d10e44f0d8601a852849.fontdata"]
 
 [params]
 

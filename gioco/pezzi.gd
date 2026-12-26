@@ -1,10 +1,10 @@
 extends RefCounted
 ## Pedine, case, dadi, treno e bicchiere. Le misure sono in caselle, come nel gioco; le pedine guardano verso +x.
 const F := preload("res://forme.gd")
-const K := Color("#16303c")
-const CARTA := Color("#f4f8f5")
-const GIALLO := Color("#ecd36a")
-const ROSSO := Color("#a52a24")
+const K := Color("#0f2742")
+const CARTA := Color("#fffef8")
+const GIALLO := Color("#ffd400")
+const ROSSO := Color("#e4131f")
 static var _mat := {}
 
 static func mat(tipo: String, colore := Color.WHITE) -> StandardMaterial3D:
@@ -120,14 +120,24 @@ static func bicchiere() -> Node3D:
 	return gruppo(g)
 
 static func casetta(k: int) -> Node3D:
-	var muro := mat("carta", [CARTA, GIALLO, Color("#ecc4ae"), CARTA][k % 4])
-	var g := [pezzo(F.scatola(Vector3(0.2, 0.22, 0.27), 0.012), muro, Vector3(0, 0.11, 0)), pezzo(F.tetto(0.225, 0.13, 0.33), mat("carta", Color("#a8392c")), Vector3(0, 0.235, 0)), pezzo(F.scatola(Vector3(0.035, 0.09, 0.035), 0.006), muro, Vector3(0.05, 0.34, -0.06)),
+	var muro := mat("carta", [CARTA, GIALLO, Color("#ff9d6e"), CARTA][k % 4])
+	var g := [pezzo(F.scatola(Vector3(0.2, 0.22, 0.27), 0.012), muro, Vector3(0, 0.11, 0)), pezzo(F.tetto(0.225, 0.13, 0.33), mat("smalto", Color("#12a150")), Vector3(0, 0.235, 0)), pezzo(F.scatola(Vector3(0.035, 0.09, 0.035), 0.006), muro, Vector3(0.05, 0.34, -0.06)),
 		pezzo(F.scatola(Vector3(0.055, 0.11, 0.012), 0.004), mat("legno", Color("#3c2415")), Vector3(-0.04, 0.055, 0.136)), pezzo(F.scatola(Vector3(0.045, 0.05, 0.01), 0.003), mat("luce", Color("#ffb347")), Vector3(0.045, 0.13, 0.136))]
 	return gruppo(g)
+## Il timbro di gomma con cui si vende: la base è larga quanto l'impronta, il manico è tornito.
+static func timbro() -> Node3D:
+	var punti := [Vector2(0.115, 0.0), Vector2(0.10, 0.05), Vector2(0.062, 0.12), Vector2(0.052, 0.22), Vector2(0.066, 0.33), Vector2(0.115, 0.43), Vector2(0.142, 0.52), Vector2(0.128, 0.61), Vector2(0.07, 0.67), Vector2(0.0001, 0.685)]
+	var fini: Array = []
+	for i in punti.size() - 1:
+		for k in 5: fini.append(punti[i].cubic_interpolate(punti[i + 1], punti[maxi(i - 1, 0)], punti[mini(i + 2, punti.size() - 1)], k / 5.0))
+	fini.append(punti[-1])
+	var noce := mat("smalto", Color("#a4501c"))
+	return gruppo([pezzo(F.scatola(Vector3(0.96, 0.05, 0.4), 0.012), mat("gomma", ROSSO), Vector3(0, 0.025, 0)), pezzo(F.scatola(Vector3(1.0, 0.15, 0.44), 0.035), noce, Vector3(0, 0.125, 0)),
+		pezzo(F.disco(0.15, 0.035, 0.01), mat("metallo", Color("#e9b949")), Vector3(0, 0.215, 0)), pezzo(F.tornio(fini, 44), mat("smalto", Color("#c1121c")), Vector3(0, 0.23, 0))])
 static func capannone() -> Node3D:
-	var g := [pezzo(F.scatola(Vector3(0.84, 0.24, 0.3), 0.014), mat("carta", Color("#cdd8db")), Vector3(0, 0.12, 0))]
+	var g := [pezzo(F.scatola(Vector3(0.84, 0.24, 0.3), 0.014), mat("carta", Color("#ffe9dc")), Vector3(0, 0.12, 0))]
 	for x in [-0.28, 0.0, 0.28]:
-		g.append(pezzo(F.tetto(0.3, 0.13, 0.27, 0.01), mat("metallo", Color("#8fa9b1")), Vector3(x, 0.25, 0), Vector3(0, PI / 2, 0)))
+		g.append(pezzo(F.tetto(0.3, 0.13, 0.27, 0.01), mat("smalto", ROSSO), Vector3(x, 0.25, 0), Vector3(0, PI / 2, 0)))
 		g.append(pezzo(F.scatola(Vector3(0.18, 0.07, 0.012), 0.004), mat("luce", Color("#ffb347")), Vector3(x, 0.14, 0.151)))
 	return gruppo(g)
 
@@ -141,7 +151,7 @@ static func _facce_dado(b: Node3D) -> void:
 		var u := su.cross(Vector3.UP if absf(su.y) < 0.5 else Vector3.RIGHT)
 		var v := su.cross(u)
 		for p in PUNTI[n]:
-			var d := pezzo(palla(0.058), mat("smalto", Color("#8e1f1a") if n == 1 else K), su * (LATO / 2 - 0.004) + (u * p[0] + v * p[1]) * 0.17)
+			var d := pezzo(palla(0.058), mat("smalto", Color("#e4131f") if n == 1 else K), su * (LATO / 2 - 0.004) + (u * p[0] + v * p[1]) * 0.17)
 			d.quaternion = Quaternion(Vector3.UP, su) if su != Vector3.DOWN else Quaternion(Vector3.RIGHT, PI)
 			d.scale = Vector3(1, 0.16, 1)
 			b.add_child(d)
@@ -185,7 +195,7 @@ static func carrozze() -> Array:
 		for z in [-1.0, 1.0]: loco.append(ruota(0.048, 0.025, Vector3(x, 0.048, z * 0.095)))
 	var tutte := [gruppo(loco)]
 	for k in 2:
-		var v := [pezzo(F.scatola(Vector3(0.47, 0.19, 0.2), 0.02), mat("smalto", Color("#efe6cf")), Vector3(0, 0.185, 0)), pezzo(F.scatola(Vector3(0.475, 0.07, 0.205), 0.02), mat("smalto", Color("#245c36")), Vector3(0, 0.125, 0)), pezzo(F.scatola(Vector3(0.49, 0.045, 0.22), 0.022), mat("smalto", Color("#245c36")), Vector3(0, 0.29, 0))]
+		var v := [pezzo(F.scatola(Vector3(0.47, 0.19, 0.2), 0.02), mat("smalto", Color("#efe6cf")), Vector3(0, 0.185, 0)), pezzo(F.scatola(Vector3(0.475, 0.07, 0.205), 0.02), mat("smalto", Color("#138a42")), Vector3(0, 0.125, 0)), pezzo(F.scatola(Vector3(0.49, 0.045, 0.22), 0.022), mat("smalto", Color("#138a42")), Vector3(0, 0.29, 0))]
 		for x in [-0.15, 0.0, 0.15]: v.append(pezzo(F.scatola(Vector3(0.085, 0.07, 0.206), 0.006), mat("luce", Color("#ffb347")), Vector3(x, 0.215, 0)))
 		for x in [-0.15, 0.15]:
 			for z in [-1.0, 1.0]: v.append(ruota(0.045, 0.025, Vector3(x, 0.045, z * 0.095)))
