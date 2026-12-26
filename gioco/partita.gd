@@ -52,6 +52,7 @@ func _init(principale: Node) -> void:
 	lato.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 16); lato.offset_top = 80; lato.add_theme_stylebox_override("panel", StyleBoxEmpty.new()); lato.mouse_filter = MOUSE_FILTER_IGNORE; lato.grow_horizontal = GROW_DIRECTION_BEGIN; lato.visible = false
 	reazioni.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16); reazioni.grow_horizontal = GROW_DIRECTION_BEGIN; reazioni.grow_vertical = GROW_DIRECTION_BEGIN
 	for p in [carta, fine]: p.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_MINSIZE); p.grow_horizontal = GROW_DIRECTION_BOTH; p.grow_vertical = GROW_DIRECTION_BOTH; p.visible = false
+	for p in [lato, tendina, frasi, azioni, striscia]: Stile.aderente(p)
 	main.tavolo.casella_toccata.connect(func(i): apri(-1 if scheda == i else i))
 	main.tavolo.timbrata.connect(_bolla)
 
@@ -180,7 +181,7 @@ func _riempi_tendina() -> void:
 		_voce("Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Invito copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
 		q, f, _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
 	for r in s.registro.slice(-5):
-		var l := Stile.testo(r.testo, 16, Stile.K, null, true); l.custom_minimum_size.x = 310; figli.append(l)
+		var l := Stile.entro(Stile.testo(r.testo, 16, Stile.K, null, true), 310); figli.append(l)
 	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()
 func _apri_frasi() -> void:
 	tendina.visible = false; frasi.visible = not frasi.visible
@@ -396,8 +397,8 @@ func _carta() -> void:
 	var d: Dictionary = main.dati.carte[c.mazzo][c.id]
 	var colore := Stile.ARANCIO if c.mazzo == "imprevisti" else Stile.AZZURRO
 	var nome := "Imprevisti" if c.mazzo == "imprevisti" else "Probabilità"
-	var battuta := Stile.centrato(d.testo, 28, Stile.K, Stile.titoli, true); battuta.custom_minimum_size.x = 340; battuta.size_flags_vertical = SIZE_EXPAND_FILL; battuta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var effetto := Stile.centrato(d.effetto, 20, Stile.K, Stile.titoli, true); effetto.custom_minimum_size.x = 310
+	var battuta := Stile.centrato(d.testo, 28, Stile.K, Stile.titoli, true); Stile.entro(battuta, 340); battuta.size_flags_vertical = SIZE_EXPAND_FILL; battuta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var effetto := Stile.centrato(d.effetto, 20, Stile.K, Stile.titoli, true); Stile.entro(effetto, 310)
 	var figli := [Stile.tondo(Stile.icona(c.mazzo, 52, colore), 78, Color.WHITE), _centrato(nome, 33, Stile.insegna), battuta, Stile.pannello(effetto, Color.WHITE, 13, 12, 0),
 		_fila([_tasto("Va ben", {"tipo": "leggiCarta"}, "Scuro")]) if c.chi == m.tu else _centrato("Legge " + _g(c.chi).nome, 18)]
 	_vesti_carta(carta, colore)
@@ -477,10 +478,11 @@ func _contratto(i: int) -> Control:
 	var c := _casella(i)
 	var p = m.partita.proprieta.get(str(i))
 	if p == null: # caselle che non si comprano
-		var figli := [Stile.riga([Stile.largo(Stile.testo(c.nome, 24, Stile.K, Stile.titoli, true)), _chiudi()])]
-		if c.has("motto"): figli.append(Stile.testo(c.motto, 18, Stile.K, null, true))
-		if c.tipo == "tassa": figli.append(Stile.testo("Chi si ferma qui paga %s." % Stile.schei(c.importo), 18, Stile.K, null, true))
-		if c.tipo in ["imprevisti", "probabilita"]: figli.append(Stile.testo("Chi si ferma qui pesca una carta.", 18, Stile.K, null, true))
+		var dentro := Contratto.INTERO - 36.0 # quanto resta tra i margini
+		var figli := [Stile.riga([Stile.largo(Stile.entro(Stile.testo(c.nome, 24, Stile.K, Stile.titoli, true), dentro - 60)), _chiudi()])]
+		if c.has("motto"): figli.append(Stile.entro(Stile.testo(c.motto, 18, Stile.K, null, true), dentro))
+		if c.tipo == "tassa": figli.append(Stile.entro(Stile.testo("Chi si ferma qui paga %s." % Stile.schei(c.importo), 18, Stile.K, null, true), dentro))
+		if c.tipo in ["imprevisti", "probabilita"]: figli.append(Stile.entro(Stile.testo("Chi si ferma qui pesca una carta.", 18, Stile.K, null, true), dentro))
 		var q := Stile.pannello(Stile.colonna(figli, 8), Stile.CARTA, 18, 18, 18); q.custom_minimum_size.x = Contratto.INTERO; return q
 	# in cima di chi è, con il colore della sua pedina
 	var sfondo := Stile.CAMPO if p.di == null else _colore(p.di)
@@ -506,7 +508,7 @@ func _elenco(id: String) -> Control:
 	var sue := _sue(id)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Le tue proprietà" if id == m.tu else g.nome, 24, Stile.K, Stile.titoli)), _chiudi()]), Stile.testo("In tutto vale " + Stile.schei(s.patrimoni[id]), 17, Color(Stile.K, 0.75))]
 	if sue.is_empty():
-		figli.append(Stile.testo("Non ha ancora niente." if id != m.tu else "Non hai ancora niente: fermati su un paese libero e compralo.", 18, Stile.K, null, true))
+		figli.append(Stile.entro(Stile.testo("Non ha ancora niente." if id != m.tu else "Non hai ancora niente: fermati su un paese libero e compralo.", 18, Stile.K, null, true), 344))
 	else:
 		var griglia := GridContainer.new(); griglia.columns = 2; griglia.add_theme_constant_override("h_separation", 12); griglia.add_theme_constant_override("v_separation", 14)
 		for i in sue:

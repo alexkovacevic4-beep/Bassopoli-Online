@@ -95,6 +95,8 @@ static func incornicia(figlio: Control, stile: StyleBox) -> PanelContainer:
 static func largo(c: Control) -> Control: c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; return c
 static func in_mezzo(c: Control) -> Control: c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return c
 static func filo(colore := Color(K, 0.14), alto := 2) -> ColorRect: var r := ColorRect.new(); r.color = colore; r.custom_minimum_size.y = alto; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; return r
+## Un pannello che segue sempre il suo contenuto: da solo Godot lo allarga, ma non lo restringe più.
+static func aderente(p: Control) -> void: p.minimum_size_changed.connect(func(): p.reset_size.call_deferred())
 static func vuota(c: Node) -> void:
 	for f in c.get_children(): c.remove_child(f); f.queue_free()
 static func schei(n: int) -> String:
