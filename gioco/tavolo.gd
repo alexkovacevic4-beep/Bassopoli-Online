@@ -93,7 +93,8 @@ func _luci() -> void:
 	amb.tonemap_mode = Environment.TONE_MAPPER_LINEAR # così i colori restano quelli disegnati, senza sbiadire
 	amb.adjustment_enabled = true; amb.adjustment_saturation = 1.14
 	amb.sdfgi_min_cell_size = 0.06; amb.sdfgi_cascades = 6; amb.sdfgi_use_occlusion = true; amb.sdfgi_energy = 0.55; amb.sdfgi_bounce_feedback = 0.3
-	amb.ssao_radius = 0.5; amb.ssao_intensity = 2.2; amb.ssil_radius = 1.6
+	amb.ssao_radius = 0.35; amb.ssao_intensity = 1.6; amb.ssao_light_affect = 0.45 # leggera, ma visibile anche dove batte la lampada
+	amb.ssil_radius = 1.6
 	amb.ssr_max_steps = 96; amb.ssr_fade_out = 4.0
 	amb.glow_intensity = 0.35; amb.glow_bloom = 0.0; amb.glow_hdr_threshold = 1.6
 	amb.volumetric_fog_density = 0.0; amb.volumetric_fog_length = 48; amb.volumetric_fog_ambient_inject = 0.6
@@ -119,14 +120,14 @@ func metti_qualita(nome: String) -> void:
 	amb.ambient_light_energy = 0.3 if alta else 0.42 # senza luce rimbalzata serve un po' più di fondo
 	sole.shadow_enabled = not bassa
 	sfondo.get_node("Lampada").shadow_enabled = not bassa
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if bassa else Viewport.MSAA_4X
-	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if bassa else Viewport.SCREEN_SPACE_AA_DISABLED
+	get_viewport().use_taa = true # i bordi si ripuliscono sommando i fotogrammi; l'MSAA leggero aiuta quando la telecamera corre
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if bassa else Viewport.MSAA_2X
 	_scala()
 ## Sugli schermi grandi la scena si calcola più piccola e si ingrandisce: le scritte dell'interfaccia restano nitide.
 func _scala() -> void:
 	var v := get_viewport()
-	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-	v.scaling_3d_scale = clampf({"alta": 1440.0, "media": 1080.0, "bassa": 720.0}[livello] / maxf(1.0, get_window().size.y), 0.3, 1.0)
+	v.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; v.fsr_sharpness = 0.15 # 0 è il più nitido
+	v.scaling_3d_scale = clampf({"alta": 1440.0, "media": 1080.0, "bassa": 720.0}[livello] / maxf(1.0, get_window().size.y), 0.3, 0.99) # mai 1: a grandezza piena l'FSR si spegne, e con lui la nitidezza che serve al TAA
 
 # ---------- cose ferme ----------
 
@@ -143,6 +144,9 @@ func _plastico() -> void:
 	var terra := StandardMaterial3D.new(); terra.albedo_texture = _immagine("terra.webp"); terra.roughness = 0.9; terra.metallic_specular = 0.2; terra.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	plastico.get_node("Terreno").material_override = terra
 	for i in 40: if plastico.has_node("m%d" % i): monumenti[i] = plastico.get_node("m%d" % i)
+	for n in plastico.find_children("*", "GeometryInstance3D", true, false): # a doppia faccia: altrimenti in grafica bassa escono macchie nere
+		if n.material_override is BaseMaterial3D: n.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
+		if n is MeshInstance3D: for k in n.mesh.get_surface_count(): if n.mesh.surface_get_material(k) is BaseMaterial3D: n.mesh.surface_get_material(k).cull_mode = BaseMaterial3D.CULL_DISABLED
 	ruota = plastico.get_node("Ruota")
 	for k in 8: cabine.append(plastico.get_node("Cabina%d" % k))
 	linea = Array(plastico.get_meta("linea")); tappe = PackedFloat32Array([0.0])
