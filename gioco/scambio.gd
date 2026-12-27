@@ -6,6 +6,7 @@ var p: Partita
 var aperto := false
 var altro := "" # con chi
 var sostituisce := 0 # la proposta a cui si risponde con un rilancio
+var in_volo := false # mandata, ma il server non ha ancora risposto: se la respinge la finestra torna com'era
 var dai := niente()
 var prendi := niente()
 var chiave := "" # cambia quando cambia quello che si può scambiare
@@ -31,8 +32,9 @@ func apri(chi := "", partenza := {}) -> void:
 		for id in con: if not _sceglibili(id).is_empty(): altro = id; break
 	sostituisce = partenza.get("sostituisce", 0)
 	dai = partenza.get("dai", niente()).duplicate(true); prendi = partenza.get("prendi", niente()).duplicate(true)
-	aperto = true; chiave = ""; aggiorna()
-func chiudi() -> void: aperto = false; visible = false
+	aperto = true; in_volo = false; chiave = ""; aggiorna()
+func chiudi() -> void: aperto = false; in_volo = false; visible = false
+func respinta() -> void: in_volo = false
 
 func _altri() -> Array: return p.m.partita.giocatori.filter(func(g): return g.id != p.m.tu and not g.fallito).map(func(g): return g.id)
 ## Le proprietà dei gruppi con edifici non si scambiano.
@@ -43,7 +45,10 @@ func aggiorna() -> void:
 	if not aperto: return
 	var s: Dictionary = p.m.partita
 	if s.fase == "finita" or p._g(p.m.tu).fallito or not _altri().has(altro): chiudi(); return
-	if sostituisce and not s.scambi.any(func(t): return t.id == sostituisce): chiudi(); p.main.avviso("La proposta non c'è più."); return
+	if not p.mia_proposta().is_empty(): chiudi(); return # è arrivata
+	if in_volo: return
+	if sostituisce and not s.scambi.any(func(t): return t.id == sostituisce): # scaduta o ritirata: quello che si è composto resta, e parte come proposta nuova
+		sostituisce = 0; chiave = ""; p.main.avviso("La proposta di %s non vale più: la tua parte come proposta nuova." % p._g(altro).nome)
 	visible = p.puo_scambiare()
 	var k := altro
 	for q in [[dai, p.m.tu], [prendi, altro]]:
@@ -139,6 +144,6 @@ func _riepiloga() -> void:
 	gruppi.text = p.gruppi_completati(altro, prendi.caselle, dai.caselle); gruppi.visible = gruppi.text != ""
 	manda.disabled = perche != "" or p.inviato >= 0
 func _manda() -> void:
-	var a := {"tipo": "controproponi", "scambio": sostituisce} if sostituisce else {"tipo": "proponi", "a": altro}
+	var a := {"tipo": "controproponi", "scambio": sostituisce, "a": altro} if sostituisce else {"tipo": "proponi", "a": altro}
 	a.offre = dai.duplicate(true); a.chiede = prendi.duplicate(true)
-	chiudi(); p.agisci(a)
+	in_volo = true; visible = false; p.agisci(a)

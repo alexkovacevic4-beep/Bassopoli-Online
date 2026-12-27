@@ -5,9 +5,9 @@ extends Node
 const CARTELLA := "res://audio/"
 ## Quanto forte è ogni suono, da 0 a 1.
 const VOLUMI := {
-	"dadi": 0.9, "dado": 0.8, "passo": 0.6, "treno": 0.6, "fischio": 0.7, "timbro": 1.0, "cantiere": 0.8, "nebbia": 0.7,
-	"carta": 0.8, "incasso": 0.7, "pagamento": 0.7, "turno": 0.8, "asta": 0.8, "offerta": 0.6, "proposta": 0.8, "affare": 0.8, "bancarotta": 0.9, "vittoria": 1.0,
-	"messaggio": 0.7, "clic": 0.4, "musica": 0.5}
+	"dadi": 0.9, "dado": 0.8, "passo": 0.1, "treno": 0.6, "fischio": 0.7, "timbro": 1.0, "cantiere": 0.8, "nebbia": 0.7,
+	"carta": 0.5, "incasso": 0.7, "pagamento": 0.4, "turno": 0.8, "asta": 0.8, "offerta": 0.6, "proposta": 0.8, "affare": 0.8, "bancarotta": 0.9, "vittoria": 1.0,
+	"messaggio": 0.7, "clic": 0.2, "musica": 0.2}
 const VARIA := ["dado", "passo", "clic"] # si ripetono spesso: ogni volta un po' più acuti o più gravi
 static var file := {} # nome -> le sue varianti
 static var strani: Array = [] # file con un nome sconosciuto o che non si aprono

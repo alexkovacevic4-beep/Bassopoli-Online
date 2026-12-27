@@ -84,7 +84,7 @@ func puo(cosa: String, i: int) -> bool: return m.puoi is Dictionary and m.puoi.g
 
 func agisci(azione: Dictionary) -> void:
 	var a := azione.duplicate(); a.passo = m.partita.passo
-	if not main.rete.manda({"t": "azione", "azione": a}): main.avviso("Sei scollegato: aspetta un attimo."); return
+	if not main.rete.manda({"t": "azione", "azione": a}): scambio.respinta(); rifai(); main.avviso("Sei scollegato: aspetta un attimo."); return
 	inviato = m.partita.passo
 	rifai()
 	await get_tree().create_timer(3.0).timeout # se la risposta si è persa, i pulsanti tornano

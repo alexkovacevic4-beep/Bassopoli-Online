@@ -236,6 +236,19 @@ test('partita veloce: dopo N giri vince il più ricco', () => {
   assert.equal(s.vincitore, 'b');
 });
 
+test('il rilancio a una proposta appena scaduta parte come proposta nuova', () => {
+  let s = nuova(2);
+  dai(s, 'a', MASI); dai(s, 'b', BAONE);
+  s = M.agisci(s, 'a', { tipo: 'proponi', a: 'b', offre: { caselle: [MASI] }, chiede: { caselle: [BAONE] } });
+  const id = s.scambi[0].id, rilancio = { tipo: 'controproponi', scambio: id, offre: { caselle: [BAONE] }, chiede: { caselle: [MASI], soldi: 50 } };
+  s = M.agisci(s, 'a', { tipo: 'rifiutaScambio', scambio: id });
+  rifiuta(() => M.agisci(s, 'b', rilancio), /non c'è più/);
+  rifiuta(() => M.agisci(s, 'b', { ...rilancio, a: 'b' }), /non si può scambiare/);
+  s = M.agisci(s, 'b', { ...rilancio, a: 'a' });
+  assert.deepEqual(s.scambi.map(t => [t.da, t.a, t.chiede.soldi]), [['b', 'a', 50]]);
+  sano(s);
+});
+
 test('scambi: accetta, controproposta, carte, gruppo edificato', () => {
   let s = nuova();
   dai(s, 'a', MASI); dai(s, 'b', CASTELBALDO);

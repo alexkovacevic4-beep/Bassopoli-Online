@@ -18,6 +18,7 @@ func _ready() -> void:
 		if voci.size() > 2: # si guarda e basta
 			while not main.partita.visible: await _un_po(0.1)
 			if voci[1] == "SCAD": await _scambi(); get_tree().quit(); return
+			if voci[1] == "RILA": await _rilancio(); get_tree().quit(); return
 			if voci[1] in ["CASE", "DUEP"]: main.partita.di_chi = main.partita.m.tu; main.partita._lato()
 			await _un_po(3.0); print(voci[1], " fps ", Engine.get_frames_per_second()); await _scatta(voci[1])
 			if voci[1] == "CASE": await _mouse()
@@ -111,6 +112,22 @@ func _scambi() -> void:
 			_verifica("carta nebbia sul piatto", z.prendi.carte == 1); _premi(z, "Manda"); await _un_po(1.5)
 			if giro == 1: _premi(p.striscia, "Ritira")
 			await _aspetta("ritirata" if giro else "rifiutata", via); await _un_po(0.5)
+## Mentre si compone un rilancio tocca a chi aveva proposto, e la sua proposta scade: quello che si è scritto deve restare e partire lo stesso.
+func _rilancio() -> void:
+	var p: Partita = main.partita
+	var z: Scambio = p.scambio
+	await _aspetta("arriva la proposta", func(): return not p.m.partita.scambi.is_empty() and not main.occupato)
+	_premi(p.azioni, "Rilancia"); await _un_po(0.3); z.campi[0].text = "70"; z.campi[0].text_changed.emit("70")
+	_verifica("rilancio aperto", z.visible and z.dai.soldi == 70)
+	await _aspetta("la proposta scade", func(): return p.m.partita.scambi.is_empty() and not main.occupato); await _un_po(0.3)
+	_verifica("la finestra resta, con quello che avevo scritto", z.visible and z.dai.soldi == 70 and z.dai.caselle == [5] and z.prendi.caselle == [9])
+	if not z.visible: return
+	await _foto_scambio("scaduta")
+	var buono := z.dai.duplicate(true); z.dai.caselle = [37]; z.manda.disabled = false; _premi(z, "Manda") # non è mia: il server la respinge
+	await _un_po(1.0); _verifica("respinta: la finestra torna", z.visible and z.prendi.caselle == [9])
+	z.dai.assign(buono); z.aggiorna(); _premi(z, "Manda")
+	await _aspetta("parte come proposta nuova", func(): return p.mia_proposta().get("a") == "g2" and not main.occupato); _verifica("finestra chiusa", not z.visible and not z.aperto)
+	_verifica("con dentro le cose giuste", p.mia_proposta().offre.caselle == [5] and p.mia_proposta().offre.soldi == 70)
 ## Un provino della telecamera: un fotogramma ogni mezzo secondo, venticinque per foglio.
 func _film() -> void:
 	for f in 4:

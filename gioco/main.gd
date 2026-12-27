@@ -90,7 +90,7 @@ func _aperta() -> void:
 	if not intento.is_empty():
 		rete.manda({"t": "sbircia", "codice": intento.codice} if intento.t == "entra" else intento)
 func _caduta() -> void:
-	partita.inviato = -1
+	partita.inviato = -1; partita.scambio.respinta()
 	if not stanza.is_empty(): linea.visible = true; return
 	tentativi += 1
 	# il server appena acceso ci mette un attimo; un indirizzo sbagliato invece non risponderà mai
@@ -122,7 +122,7 @@ func _messaggio(m: Dictionary) -> void:
 			coda.append(m); _svolgi()
 		"reazione": partita.reazione(m.chi, dati.reazioni[m.n])
 		"errore":
-			partita.inviato = -1
+			partita.inviato = -1; partita.scambio.respinta()
 			if m.codice == "token": _dimentica(codice if codice else intento.get("codice", ""))
 			if stanza.is_empty(): rete.chiudi(); Ospite.spegni(); menu()
 			elif m.codice == "token": fuori(m.messaggio); return

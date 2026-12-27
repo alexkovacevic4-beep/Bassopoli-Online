@@ -708,6 +708,8 @@ const AZIONI = {
   proponi(s, g, az) { proponi(s, g, az); },
 
   controproponi(s, g, az) {
+    // La proposta può scadere mentre l'altro compone il rilancio: allora parte come proposta nuova.
+    if (az.a !== undefined && !s.scambi.some(x => x.id === az.scambio)) return proponi(s, g, az);
     const t = trovaScambio(s, az.scambio);
     if (t.a !== g.id) no('Questa proposta non è per te.');
     proponi(s, g, { a: t.da, offre: az.offre, chiede: az.chiede }, t.id);
