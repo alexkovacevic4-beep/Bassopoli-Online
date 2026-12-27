@@ -9,7 +9,7 @@ var ui := Control.new()
 var schermo := Control.new() # menu o sala
 var avvisi := VBoxContainer.new()
 var linea: PanelContainer
-var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "intero": false, "suoni": 100, "musica": 100, "tunnel": "", "posti": {}}
+var preferenze := {"nome": "", "pedina": "spritz", "indirizzo": "127.0.0.1:3100", "qualita": "alta", "fps": 60, "intero": false, "suoni": 100, "musica": 100, "tunnel": "", "posti": {}}
 var archivio := "user://preferenze.json"
 
 var stanza := {} # ultimo stato mostrato
@@ -31,6 +31,7 @@ func _ready() -> void:
 	dati = Rete.interi(JSON.parse_string(FileAccess.get_file_as_string("res://dati/gioco.json")))
 	if not dati.pedine.any(func(p): return p.id == preferenze.pedina): preferenze.pedina = "spritz" # scelta prima che le pedine cambiassero
 	if preferenze.intero: metti_schermo(true)
+	_ritmo()
 	get_window().size_changed.connect(_segui_finestra, CONNECT_DEFERRED) # a passaggio finito: a metà la finestra dice altro
 	add_child(Suoni.new()); Suoni.regola("Suoni", preferenze.suoni); Suoni.regola("Musica", preferenze.musica)
 	add_child(tavolo); tavolo.prepara(dati, preferenze.qualita)
@@ -220,7 +221,7 @@ func menu() -> void:
 	figli.append(Stile.riga([Stile.largo(campo), Stile.tasto("Entra", entra)]))
 	if Ospite.possibile() or not server: figli.append(Stile.tasto("Ospita dal tuo PC", ospita, "Button" if server else "Primo"))
 	figli.append_array([
-		Stile.riga(_tasti_volume()) if Suoni.file else null,
+		Stile.riga(_tasti_volume() + [_tasto_fps()]),
 		Stile.riga([_tasto_qualita(), _tasto_schermo(), Stile.tasto("Esci dal gioco", func(): get_tree().quit(), "Piano")])])
 	_foglio(figli)
 
@@ -239,6 +240,24 @@ func _tasto_qualita() -> Button:
 	b.pressed.connect(func():
 		preferenze.qualita = Tavolo.LIVELLI[(Tavolo.LIVELLI.find(preferenze.qualita) + 1) % 3]
 		tavolo.metti_qualita(preferenze.qualita); salva(); scrivi.call())
+	scrivi.call()
+	return b
+
+## Senza un limite la scheda video lavora sempre al massimo, anche a tavolo fermo. Quando si guarda un'altra finestra ne bastano 30.
+const RITMI := [60, 90, 0] # 0: nessun limite, comanda lo schermo
+var dietro := false # il gioco è in secondo piano
+func _ritmo() -> void:
+	if DisplayServer.get_name() == "headless": return
+	if not int(preferenze.fps) in RITMI: preferenze.fps = 60
+	Engine.max_fps = 30 if dietro else int(preferenze.fps)
+func _notification(cosa: int) -> void:
+	if cosa in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN]: dietro = cosa == NOTIFICATION_APPLICATION_FOCUS_OUT; _ritmo()
+func _tasto_fps() -> Button:
+	var b := Button.new(); b.theme_type_variation = "Piano"; b.tooltip_text = "Fotogrammi al secondo: meno sono, meno lavora la scheda video"
+	var scrivi := func(): b.text = "Fps: " + (str(int(preferenze.fps)) if preferenze.fps else "senza limite")
+	b.pressed.connect(func():
+		preferenze.fps = RITMI[(RITMI.find(int(preferenze.fps)) + 1) % RITMI.size()]
+		_ritmo(); salva(); scrivi.call())
 	scrivi.call()
 	return b
 

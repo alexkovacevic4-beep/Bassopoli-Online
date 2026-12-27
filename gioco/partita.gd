@@ -176,13 +176,14 @@ func _riempi_tendina() -> void:
 	var s: Dictionary = m.partita
 	var q: Button = main._tasto_qualita()
 	var f: Button = main._tasto_schermo()
+	var r: Button = main._tasto_fps()
 	var volumi: Array = main._tasti_volume()
-	for b in [q, f] + volumi: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
+	for b in [q, r, f] + volumi: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
 		_voce("Copia il codice" if main._online() else "Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
-		q, f] + volumi + [_voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
-	for r in s.registro.slice(-5):
-		var l := Stile.entro(Stile.testo(r.testo, 16, Stile.K, null, true), 310); figli.append(l)
+		q, r, f] + volumi + [_voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
+	for mossa in s.registro.slice(-5):
+		var l := Stile.entro(Stile.testo(mossa.testo, 16, Stile.K, null, true), 310); figli.append(l)
 	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()
 func _apri_frasi() -> void:
 	tendina.visible = false; frasi.visible = not frasi.visible
