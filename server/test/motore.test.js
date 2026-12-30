@@ -39,15 +39,22 @@ test('acquisto e affitto; raddoppio con il gruppo completo senza case', () => {
   assert.equal(G(s, 'a').soldi, 1700);
   s = M.agisci(s, 'a', { tipo: 'compra' });
   assert.equal(G(s, 'a').soldi, 1640);
-  assert.equal(M.affitto(s, MASI, 7), 4);
+  assert.equal(M.affitto(s, MASI, 7), 2);
   dai(s, 'a', CASTELBALDO);
-  assert.equal(M.affitto(s, MASI, 7), 8);
+  assert.equal(M.affitto(s, MASI, 7), 4);
   s = M.agisci(s, 'a', { tipo: 'passaTurno' });
   G(s, 'b').pos = 38;
   s = M.agisci(s, 'b', { tipo: 'tira' }, dadi(1, 2));
-  assert.equal(G(s, 'b').soldi, 1692);
-  assert.equal(G(s, 'a').soldi, 1648);
+  assert.equal(G(s, 'b').soldi, 1696);
+  assert.equal(G(s, 'a').soldi, 1644);
   sano(s);
+});
+
+test('prezzi e affitti sono quelli del Monopoly originale', () => {
+  const paesi = caselle.filter(c => c.tipo === 'paese');
+  assert.deepEqual(paesi.map(c => c.prezzo), [60, 60, 100, 100, 120, 140, 140, 160, 180, 180, 200, 220, 220, 240, 260, 260, 280, 300, 300, 320, 350, 400]);
+  assert.deepEqual(paesi.map(c => c.affitti[0]), [2, 4, 6, 6, 8, 10, 10, 12, 14, 14, 16, 18, 18, 20, 22, 22, 24, 26, 26, 28, 35, 50]);
+  assert.deepEqual(paesi.map(c => c.affitti[5]), [250, 450, 550, 550, 600, 750, 750, 900, 950, 950, 1000, 1050, 1050, 1100, 1150, 1150, 1200, 1275, 1275, 1400, 1500, 2000]);
 });
 
 test('un doppio fa ritirare, il terzo manda in nebbia', () => {
