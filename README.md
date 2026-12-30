@@ -27,7 +27,7 @@ Nella sala d'attesa chi ospita sceglie quanto durano le aste, oppure **Senza ast
 
 ### Chi comincia
 
-Prima della partita ognuno pesca un mikado dal tovagliolo: chi ha il più lungo gioca per primo, poi si va in ordine di lunghezza. Chi non sceglie entro 25 secondi ne prende uno a caso. Le lunghezze le sa solo il server finché non hanno pescato tutti.
+Prima della partita ognuno pesca un mikado (quelli al cioccolato) dal tovagliolo, che copre la parte mangiucchiata: chi ha il più lungo gioca per primo, poi si va in ordine di lunghezza. Chi non sceglie entro 25 secondi ne prende uno a caso. Le lunghezze le sa solo il server finché non hanno pescato tutti.
 
 ### Case
 

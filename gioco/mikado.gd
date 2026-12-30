@@ -1,14 +1,14 @@
 class_name Mikado
 extends Control
-## Prima di cominciare ognuno pesca un mikado dal tovagliolo: il più lungo gioca per primo, poi gli altri in ordine.
+## Prima di cominciare ognuno pesca un mikado al cioccolato dal tovagliolo, che nasconde quanto è già stato mangiato:
+## il più lungo gioca per primo, poi gli altri in ordine.
 ## Le lunghezze il server le dice solo quando hanno pescato tutti.
 const SCENA := Vector2(780, 350)
 const CIMA := 84.0 # dove cominciano i bastoncini
 const ORLO := 188.0 # da qui in giù c'è il tovagliolo
-const CORTO := 142.0
+const CORTO := 128.0
 const LUNGO := 250.0
-const LEGNO := Color("#ecd09b")
-const FASCE := [[Stile.BLU, Stile.ROSSO, Stile.BLU], [Stile.ROSSO, Stile.GIALLO], [Stile.VERDE, Stile.ROSSO, Stile.VERDE], [Stile.GIALLO, Stile.BLU], [Stile.ROSSO, Stile.BLU, Stile.VERDE], [Stile.VERDE, Stile.GIALLO], [Stile.BLU], [Stile.ROSSO, Stile.VERDE]]
+const NUDO := 60.0 # il pezzo senza cioccolato
 
 var p: Partita
 var foglio: PanelContainer
@@ -55,7 +55,7 @@ func aggiorna() -> void:
 	for id in s.mikado.scelte: scelte[int(s.mikado.scelte[id])] = id
 	scadenza = Time.get_ticks_msec() + p.m.mikadoMs if p.m.get("mikadoMs") != null else 0.0
 	barra.max_value = maxf(1.0, p.m.get("mikadoDurata", 1)); barra.modulate.a = 1.0 if scadenza > 0 else 0.0 # il posto lo tiene sempre
-	titolo.text = "Pesca un mikado"; sotto.text = "Chi ha il più lungo comincia, poi si va in ordine di lunghezza."
+	titolo.text = "Pesca un mikado"; sotto.text = "Qualcuno li ha già assaggiati: chi ha il più lungo comincia, poi si va in ordine."
 	var mancano: Array = s.giocatori.filter(func(g): return not s.mikado.scelte.has(g.id) and g.id != p.m.tu).map(func(g): return p._nome(g.id))
 	stato.text = "Scegli il tuo: chi non decide ne prende uno a caso." if posso() else "Pescato! %s ancora %s." % ["Manca" if mancano.size() == 1 else "Mancano", _uniti(mancano)] if not mancano.is_empty() else ""
 	scena.mouse_default_cursor_shape = CURSOR_POINTING_HAND if posso() else CURSOR_ARROW
@@ -118,7 +118,7 @@ func _lungo(i: int) -> float: return lerpf(CORTO, LUNGO, (lunghi[i] - 1.0) / max
 func _disegna() -> void:
 	for i in quanti:
 		var chiaro := 1.0 if scelte.has(i) else lerpf(1.0, 0.28, apre)
-		_bastone(Vector2(_x(i), CIMA - alza[i]), _lato(i) * 0.012, _lungo(i), FASCE[i % FASCE.size()], chiaro)
+		_bastone(Vector2(_x(i), CIMA - alza[i]), _lato(i) * 0.012, _lungo(i), i, i < lunghi.size() and int(lunghi[i]) < lunghi.size(), chiaro)
 	scena.draw_set_transform(Vector2.ZERO)
 	if apre < 1.0: _tovagliolo(apre * apre * 210.0, 1.0 - apre * apre)
 	for i in scelte: # di chi è
@@ -130,23 +130,47 @@ func _disegna() -> void:
 	for k in contati: # il posto in classifica, accanto alla punta
 		var n := ordine.size() - 1 - k
 		var i := int(ordine[n].bastone)
-		var c := Vector2(_x(i) + 27, CIMA - alza[i] + _lungo(i) - 16)
+		var c := Vector2(_x(i) + 33, CIMA - alza[i] + _lungo(i) - 16)
 		scena.draw_circle(c, 17, Stile.GIALLO if n == 0 else Stile.K, true, -1, true)
 		var t := "%d" % (n + 1)
 		var w := Stile.titoli.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 		scena.draw_string(Stile.titoli, c + Vector2(-w / 2, Stile.titoli.get_ascent(21) - Stile.titoli.get_height(21) / 2), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Stile.K if n == 0 else Color.WHITE)
-func _bastone(cima: Vector2, giro: float, lungo: float, fasce: Array, chiaro: float) -> void:
-	const M := 5.0
-	var forma := func(x0: float, x1: float) -> PackedVector2Array: return PackedVector2Array([Vector2(0, 0), Vector2(x1, 24), Vector2(x1, lungo - 24), Vector2(0, lungo), Vector2(x0, lungo - 24), Vector2(x0, 24)])
-	var tutto: PackedVector2Array = forma.call(-M, M)
-	scena.draw_set_transform(cima + Vector2(6, 4), giro); scena.draw_colored_polygon(tutto, Color(0.03, 0.08, 0.16, 0.12 * chiaro))
-	scena.draw_set_transform(cima, giro); scena.draw_colored_polygon(tutto, Color(LEGNO, chiaro))
-	for k in fasce.size(): # le fasce colorate, uguali in cima e in fondo; quelle in fondo si vedono solo a tovagliolo caduto
-		scena.draw_rect(Rect2(-M, 30.0 + k * 15, M * 2, 12), Color(fasce[k], chiaro))
-		scena.draw_rect(Rect2(-M, lungo - 42.0 - k * 15, M * 2, 12), Color(fasce[k], chiaro * apre))
-	scena.draw_colored_polygon(PackedVector2Array([Vector2(-M, 24), Vector2(-1.5, 24), Vector2(-1.5, lungo - 24), Vector2(-M, lungo - 24)]), Color(1, 1, 1, 0.32 * chiaro))
-	scena.draw_colored_polygon(PackedVector2Array([Vector2(2, 24), Vector2(M, 24), Vector2(M, lungo - 24), Vector2(2, lungo - 24)]), Color(0.2, 0.1, 0.0, 0.2 * chiaro))
-	tutto.append(tutto[0]); scena.draw_polyline(tutto, Color(0.5, 0.35, 0.16, 0.75 * chiaro), 1.3, true)
+## Un mikado: biscotto in alto, cioccolato in basso. `morso` è vero per quelli assaggiati, cioè tutti tranne il più lungo.
+func _bastone(cima: Vector2, giro: float, lungo: float, seme: int, morso: bool, chiaro: float) -> void:
+	const M := 8.0
+	var tondo := func(y: float, m: float, su: bool) -> PackedVector2Array: # la punta arrotondata
+		var r := PackedVector2Array()
+		for k in 9: var a := PI * k / 8.0; r.append(Vector2(-cos(a) * m, y - sin(a) * m) if su else Vector2(cos(a) * m, y + sin(a) * m))
+		return r
+	# il segno dei denti: due mezzelune, diverse per ogni mikado
+	var dente := 0.42 + 0.16 * ((seme * 7) % 5) / 4.0
+	var denti := func(y: float, m: float, fondo: float) -> PackedVector2Array:
+		var r := PackedVector2Array(); var meta: float = lerpf(m, -m, dente)
+		for k in 7: r.append(Vector2(lerpf(m, meta, k / 6.0), y - sin(PI * k / 6.0) * fondo + (3.0 if seme % 2 else 0.0) * (1.0 - k / 6.0)))
+		for k in range(1, 7): r.append(Vector2(lerpf(meta, -m, k / 6.0), y - sin(PI * k / 6.0) * fondo * 0.8 + (0.0 if seme % 2 else 3.0) * k / 6.0))
+		return r
+	var biscotto: PackedVector2Array = tondo.call(M - 1.0, M - 1.0, true)
+	biscotto.append_array(denti.call(lungo, M - 2.0, 5.0) if morso else tondo.call(lungo - M, M - 1.0, false))
+	var bordo := PackedVector2Array() # il cioccolato comincia con un orlo un po' storto
+	for k in 9: bordo.append(Vector2(lerpf(-M, M, k / 8.0), NUDO + sin(k * 0.9 + seme * 1.7) * 2.6))
+	var guscio := bordo.duplicate()
+	guscio.append_array(denti.call(lungo - 8.0, M, 4.0) if morso else tondo.call(lungo - M, M, false))
+	scena.draw_set_transform(cima + Vector2(7, 5), giro)
+	scena.draw_colored_polygon(biscotto, Color(0.03, 0.08, 0.16, 0.13 * chiaro))
+	scena.draw_set_transform(cima, giro)
+	_pieno(biscotto, Color("#dd9f56"), Color("#9a5f26"), chiaro)
+	_striscia(-M + 2.5, 3.0, M, NUDO, Color(1, 0.93, 0.76, 0.55 * chiaro)); _striscia(M - 4.5, 3.5, M, NUDO, Color(0.45, 0.22, 0.05, 0.3 * chiaro))
+	for k in 6: scena.draw_circle(Vector2(sin(seme * 2.3 + k * 2.1) * 3.6, 13.0 + k * 8.5), 0.9, Color(0.5, 0.27, 0.08, 0.5 * chiaro), true, -1, true) # la cottura
+	_pieno(guscio, Color("#4b2513"), Color("#2b1208"), chiaro)
+	var fine := lungo - (16.0 if morso else 10.0)
+	_striscia(-M + 3.0, 2.6, NUDO + 6, fine, Color(1, 0.85, 0.72, 0.42 * chiaro)); _striscia(M - 5.0, 3.6, NUDO + 5, fine, Color(0.08, 0.02, 0.0, 0.4 * chiaro))
+	if morso and apre > 0.6: # le briciole
+		for k in 3: scena.draw_circle(Vector2(sin(seme * 1.3 + k * 2.4) * 10.0, lungo + 6.0 + k * 4.0), 1.8 - k * 0.35, Color(Color("#c98642") if k != 1 else Color("#4b2513"), chiaro * (apre - 0.6) / 0.4), true, -1, true)
+func _pieno(forma: PackedVector2Array, colore: Color, contorno: Color, chiaro: float) -> void:
+	scena.draw_colored_polygon(forma, Color(colore, chiaro))
+	var giro := forma.duplicate(); giro.append(forma[0]); scena.draw_polyline(giro, Color(contorno, 0.85 * chiaro), 1.3, true)
+func _striscia(x: float, largo: float, da: float, a: float, colore: Color) -> void:
+	if a > da: scena.draw_rect(Rect2(x, da, largo, a - da), colore)
 ## Lo stesso tovagliolo a quadretti che c'è sotto al tabellone.
 func _tovagliolo(giu: float, chiaro: float) -> void:
 	const Q := 23.0
