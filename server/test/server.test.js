@@ -12,7 +12,7 @@ const caso = require('./caso');
 
 const dormi = ms => new Promise(r => setTimeout(r, ms));
 const cartellaNuova = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bassopoli-'));
-const LENTI = { assenza: 60000, capoAssente: 60000, asta: 20000, bot: 0.02 };
+const LENTI = { assenza: 60000, capoAssente: 60000, asta: 20000, bot: 0.02, mikado: 0 };
 
 /** Un telefono finto. */
 class Telefono {
@@ -264,6 +264,26 @@ describe('server', { concurrency: true }, () => {
     await comincia(tel);
     assert.equal(tel[1].stato.partita.opzioni.senzaAste, true);
   }));
+  test('mikado: si pesca tutti insieme, le lunghezze restano segrete, il tempo decide per chi manca', con({ mikado: 600 }, async srv => {
+    const tel = await stanza(srv, 3);
+    tel[0].manda({ t: 'aggiungiBot' });
+    await comincia(tel);
+    assert.equal(tel[1].stato.partita.fase, 'mikado');
+    assert.ok(tel[1].stato.mikadoMs > 0 && tel[1].stato.mikadoMs <= 600);
+    assert.ok(tel[1].arrivati.every(m => !JSON.stringify(m).includes('bastoni')));
+    await tel[0].finche(() => Object.keys(tel[0].stato.partita.mikado.scelte).length === 1, 'il bot pesca');
+    const presi = Object.values(tel[0].stato.partita.mikado.scelte), libero = [0, 1, 2, 3, 4, 5].find(i => !presi.includes(i));
+    tel[0].azione({ tipo: 'mikado', bastone: libero }); tel[1].azione({ tipo: 'mikado', bastone: libero });
+    const [a, b] = [tel[0], tel[1]];
+    await a.finche(() => [a, b].some(t => t.arrivati.some(m => m.t === 'errore' && m.codice === 'preso')), 'uno dei due arriva tardi');
+    await tel[2].finche(() => tel[2].stato.partita.fase !== 'mikado', 'scadenza');
+    const m = tel[2].arrivati.find(x => x.t === 'stanza' && x.partita && x.partita.eventi.some(e => e.tipo === 'mikado'));
+    const e = m.partita.eventi.find(x => x.tipo === 'mikado'), lunghi = e.ordine.map(o => e.bastoni[o.bastone]);
+    assert.deepEqual(lunghi, [...lunghi].sort((x, y) => y - x));
+    assert.deepEqual(m.partita.giocatori.map(g => g.id), e.ordine.map(o => o.chi));
+    assert.deepEqual(M.verifica(srv.stanze.get(tel[0].codice).partita), []);
+  }));
+
   test('scambio tra telefoni, con controproposta', con({}, async srv => {
     const tel = await stanza(srv, 2); await comincia(tel);
     const [a, b] = tel, st = await prepara(srv, tel, s => { s.proprieta[1].di = a.id; s.proprieta[3].di = b.id; });
@@ -317,7 +337,7 @@ describe('server', { concurrency: true }, () => {
   });
 
   // Qui i telefoni sono robot velocissimi: senza alzare il freno qualche mossa verrebbe scartata e la partita si fermerebbe.
-  test('partita intera: 3 telefoni e 1 bot, con cadute di linea', con({ raffica: 1e6, bot: 0.001, asta: 400, rilancio: 50, assenza: 60, capoAssente: 60 }, async srv => {
+  test('partita intera: 3 telefoni e 1 bot, con cadute di linea', con({ raffica: 1e6, bot: 0.001, mikado: 3000, asta: 400, rilancio: 50, assenza: 60, capoAssente: 60 }, async srv => {
     const tel = await stanza(srv, 3), rnd = caso(5);
     tel[0].manda({ t: 'aggiungiBot' }); tel[0].manda({ t: 'opzioni', opzioni: { giri: 10, velocita: 'svelta' } });
     const attacca = t => {

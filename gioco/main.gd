@@ -160,6 +160,8 @@ func _svolgi() -> void:
 			stanza = m; tavolo.aggiorna(ferma); partita.mostra(m); continue
 		if m.anima and coda.size() < 4:
 			partita.prima_degli_eventi(m)
+			await partita.mikado.scopri(m.partita.eventi)
+			if stanza.is_empty(): break
 			await tavolo.anima(m)
 			if stanza.is_empty(): break # nel frattempo si è usciti
 		elif m.partita.dadi != null: tavolo._ferma_dadi(m.partita.dadi)

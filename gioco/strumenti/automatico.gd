@@ -200,6 +200,12 @@ func _gioca() -> void:
 		if main.occupato or p.m.is_empty(): continue
 		var s: Dictionary = p.m.partita
 		if s.asta != null and p._senza_aste(): push_error("asta in una partita senza aste")
+		if s.fase == "mikado":
+			if not p.mikado.posso(): continue
+			await _scatta("mikado"); mosse += 1
+			var liberi := range(p.mikado.quanti).filter(func(i): return not p.mikado.scelte.has(i))
+			if not liberi.is_empty(): await _punta(p.mikado.posto(liberi.pick_random()), true)
+			continue
 		if s.fase == "finita":
 			await _scatta("fine")
 			print(voci[0], ": FINITA dopo ", mosse, " mosse, giro ", s.giro, ", vince ", p._g(s.vincitore).nome, ", soldi ", s.giocatori.map(func(g): return g.soldi)); get_tree().quit(); return

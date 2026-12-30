@@ -107,8 +107,11 @@ test('costruzione uniforme, capannone, scorte della banca', () => {
   G(s, 'a').soldi = 5000;
   s = M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE, case: 0 });
   rifiuta(() => M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE, case: 0 }), /Già fatto/);
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE, case: 1 }), /già costruito in questo turno/);
+  s.costruite = [];
   rifiuta(() => M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE, case: 1 }), /uniforme/);
   for (let k = 0; k < 4; k++) {
+    s.costruite = [];
     s = M.agisci(s, 'a', { tipo: 'costruisci', casella: ARQUA });
     s = M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE });
   }
@@ -117,6 +120,137 @@ test('costruzione uniforme, capannone, scorte della banca', () => {
   assert.deepEqual(s.banca, { casette: 28, capannoni: 11 });
   assert.equal(M.affitto(s, BAONE, 7), 1500);
   rifiuta(() => M.agisci(s, 'a', { tipo: 'ipoteca', casella: ARQUA }), /edifici/);
+  sano(s);
+});
+
+test('una casetta per paese a turno, anche con i doppi o rivendendola', () => {
+  let s = nuova(2);
+  dai(s, 'a', BAONE, ARQUA);
+  G(s, 'a').soldi = 5000; G(s, 'a').pos = 16; G(s, 'b').pos = 16;
+  s = M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE });
+  assert.deepEqual(M.possibili(s, 'a').costruisci, [ARQUA]);
+  s = M.agisci(s, 'a', { tipo: 'costruisci', casella: ARQUA });
+  assert.deepEqual(M.possibili(s, 'a').costruisci, []);
+  s = M.agisci(s, 'a', { tipo: 'vendi', casella: ARQUA });
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'costruisci', casella: ARQUA }), /già costruito/);
+  s = M.agisci(s, 'a', { tipo: 'tira' }, dadi(2, 2)); // parcheggio, e il doppio non dà una casetta in più
+  assert.equal(s.fase, 'tira');
+  assert.deepEqual(M.possibili(s, 'a').costruisci, []);
+  G(s, 'a').pos = 16;
+  s = M.agisci(M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 3)), 'a', { tipo: 'passaTurno' });
+  s = M.agisci(M.agisci(s, 'b', { tipo: 'tira' }, dadi(1, 3)), 'b', { tipo: 'passaTurno' });
+  assert.deepEqual(M.possibili(s, 'a').costruisci, [ARQUA]); // al turno dopo si riparte, sempre in modo uniforme
+  delete s.costruite; // partita salvata prima di questa regola
+  s = M.agisci(s, 'a', { tipo: 'costruisci', casella: ARQUA });
+  assert.deepEqual(s.costruite, [ARQUA]);
+  sano(s);
+});
+
+test('mikado: chi ha il più lungo comincia, poi gli altri in ordine', () => {
+  let s = nuova(4, { mikado: true });
+  assert.equal(s.fase, 'mikado');
+  assert.deepEqual([...s.mikado.bastoni].sort(), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(M.attesi(s), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(M.pubblico(s).mikado, { quanti: 6, scelte: {} }); // le lunghezze restano segrete
+  assert.equal(M.possibili(s, 'a').scambia, false);
+  assert.equal(M.possibili(s, 'a').arrenditi, false);
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2)), /non si può/);
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'arrenditi' }), /aspetta/);
+  sano(s);
+  const lungo = k => s.mikado.bastoni.indexOf(k), [due, cinque, sei, uno] = [2, 5, 6, 1].map(lungo);
+  s = M.agisci(s, 'a', { tipo: 'mikado', bastone: due });
+  rifiuta(() => M.agisci(s, 'b', { tipo: 'mikado', bastone: due }), /soffiato/);
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'mikado', bastone: sei }), /già pescato/);
+  for (const x of [-1, 6, 1.5, '1', undefined]) rifiuta(() => M.agisci(s, 'b', { tipo: 'mikado', bastone: x }), /Scegli/);
+  s = M.agisci(s, 'b', { tipo: 'mikado', bastone: cinque });
+  s = M.agisci(s, 'd', { tipo: 'mikado', bastone: uno });
+  assert.deepEqual(M.attesi(s), ['c']);
+  sano(s);
+  s = M.agisci(s, 'c', { tipo: 'mikado', bastone: sei });
+  assert.equal(s.fase, 'tira');
+  assert.equal(s.mikado, null);
+  assert.deepEqual(s.giocatori.map(g => g.id), ['c', 'b', 'a', 'd']);
+  assert.equal(M.corrente(s).id, 'c');
+  assert.deepEqual(s.eventi.find(e => e.tipo === 'mikado').ordine[0], { chi: 'c', bastone: sei });
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'mikado', bastone: 0 }), /già stati pescati/);
+  sano(s);
+});
+
+test('mikado: finito il tempo, chi manca ne prende uno a caso', () => {
+  let s = nuova(6, { mikado: true });
+  s = M.agisci(s, 'c', { tipo: 'mikado', bastone: 0 });
+  s = M.scadeMikado(s, caso(3));
+  assert.equal(s.fase, 'tira');
+  const scelti = s.eventi.find(e => e.tipo === 'mikado').ordine.map(o => o.bastone);
+  assert.equal(new Set(scelti).size, 6);
+  assert.equal(M.scadeMikado(s, caso(3)), s);
+  sano(s);
+});
+
+test('bancarotta per scelta: soldi persi, proprietà libere e senza aste', () => {
+  let s = nuova(3);
+  dai(s, 'a', BAONE, ARQUA, MASI); dai(s, 'b', ESTE);
+  G(s, 'a').soldi = 5000;
+  s = M.agisci(s, 'a', { tipo: 'costruisci', casella: BAONE });
+  s = M.agisci(s, 'a', { tipo: 'ipoteca', casella: MASI });
+  s = M.agisci(s, 'a', { tipo: 'proponi', a: 'b', offre: { soldi: 10 }, chiede: { caselle: [ESTE] } });
+  assert.equal(M.possibili(s, 'a').arrenditi, true);
+  s = M.agisci(s, 'a', { tipo: 'arrenditi' });
+  assert.equal(G(s, 'a').fallito, true);
+  assert.equal(G(s, 'a').soldi, 0);
+  for (const i of [BAONE, ARQUA, MASI]) assert.deepEqual(s.proprieta[i], { di: null, case: 0, ipotecata: false });
+  assert.equal(s.asta, null);
+  assert.deepEqual(s.scambi, []);
+  assert.equal(M.corrente(s).id, 'b');
+  assert.equal(s.fase, 'tira');
+  rifiuta(() => M.agisci(s, 'a', { tipo: 'arrenditi' }), /Sei in bancarotta/);
+  sano(s);
+});
+
+test('bancarotta per scelta fuori turno: gli altri continuano da dove erano', () => {
+  let s = nuova(3);
+  G(s, 'a').pos = 0;
+  s = M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2)); // a sta decidendo se comprare Castelbaldo
+  const passo = s.passo;
+  s = M.agisci(s, 'c', { tipo: 'arrenditi' });
+  assert.equal(s.fase, 'compra'); assert.equal(s.passo, passo);
+  s = M.agisci(s, 'a', { tipo: 'compra' });
+  assert.equal(s.proprieta[CASTELBALDO].di, 'a');
+  sano(s);
+  s = M.agisci(s, 'b', { tipo: 'arrenditi' }); // resta uno solo
+  assert.equal(s.fase, 'finita'); assert.equal(s.vincitore, 'a');
+});
+
+test('bancarotta per scelta con un debito: tutto a chi si doveva pagare; se si arrende lui, il debito sparisce', () => {
+  let s = nuova(3);
+  dai(s, 'b', BAONE, ARQUA); s.proprieta[ARQUA].case = 5; s.proprieta[BAONE].case = 5; s.banca.capannoni -= 2;
+  dai(s, 'a', MASI);
+  Object.assign(G(s, 'a'), { pos: ARQUA - 3, soldi: 1990 });
+  s = M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2));
+  assert.equal(s.fase, 'debito');
+  const ceduto = M.agisci(s, 'a', { tipo: 'arrenditi' });
+  assert.equal(ceduto.proprieta[MASI].di, 'b');
+  assert.equal(G(ceduto, 'b').soldi, 1500 + 1990);
+  assert.equal(M.corrente(ceduto).id, 'b');
+  sano(ceduto);
+  const condonato = M.agisci(s, 'b', { tipo: 'arrenditi' });
+  assert.equal(condonato.fase, 'fine');
+  assert.equal(G(condonato, 'a').soldi, 1990);
+  sano(condonato);
+  const terzo = M.agisci(s, 'c', { tipo: 'arrenditi' });
+  assert.equal(terzo.fase, 'debito'); assert.equal(terzo.passo, s.passo);
+  sano(terzo);
+});
+
+test('bancarotta per scelta mentre si legge una carta da tenere: la carta torna nel mazzo', () => {
+  let s = nuova(3);
+  prossimaCarta(s, 'imprevisti', 13);
+  G(s, 'a').pos = 4;
+  s = M.agisci(s, 'a', { tipo: 'tira' }, dadi(1, 2));
+  assert.equal(s.fase, 'carta');
+  s = M.agisci(s, 'a', { tipo: 'arrenditi' });
+  assert.equal(s.carta, null);
+  assert.equal(M.corrente(s).id, 'b');
   sano(s);
 });
 

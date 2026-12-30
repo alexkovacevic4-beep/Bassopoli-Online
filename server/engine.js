@@ -8,7 +8,7 @@
  * agisci() lavora su una copia: se l'azione non è valida lancia ErroreRegola e
  * lo stato di partenza resta intatto. `casuale(n)` restituisce un intero 0..n-1.
  *
- * Fasi: tira, compra, asta, carta, debito, fine, finita.
+ * Fasi: mikado (solo all'inizio), tira, compra, asta, carta, debito, fine, finita.
  * stato.passo cambia a ogni cambio di fase: serve a scartare i doppi tocchi.
  */
 const dati = require('./data');
@@ -124,6 +124,7 @@ function patrimonio(s, id) {
 function attesi(s) {
   switch (s.fase) {
     case 'finita': return [];
+    case 'mikado': return s.giocatori.filter(g => s.mikado.scelte[g.id] === undefined).map(g => g.id);
     case 'debito': return [s.debiti[0].da];
     case 'asta': return s.giocatori.filter(g => puoRilanciare(s, g)).map(g => g.id);
     default: return [corrente(s).id];
@@ -174,14 +175,37 @@ function creaPartita(giocatori, opzioni, casuale) {
     mazzi: {},
     turno: 0, giro: 1, contaTurni: 1, doppi: 0, dadi: null,
     fase: 'tira', passo: 1, versioneStato: 1,
+    mikado: null, costruite: [], // costruite: dove si è già costruito in questo turno
     carta: null, asta: null, codaAste: [], debiti: [], daFare: [], scambi: [], prossimoId: 1,
     registro: [], contaRegistro: 0, eventi: [], classifica: null, vincitore: null
   };
   for (let i = 0; i < N; i++) if (comprabile(i)) s.proprieta[i] = { di: null, case: 0, ipotecata: false };
   for (const m of Object.keys(carte)) s.mazzi[m] = mescola(carte[m].map((_, i) => i), casuale);
+  if (opzioni && opzioni.mikado) {
+    // Due bastoncini in più dei giocatori: anche l'ultimo ha da scegliere. Lunghezze tutte diverse, quindi niente pareggi.
+    s.mikado = { bastoni: mescola(Array.from({ length: s.giocatori.length + 2 }, (_, i) => i + 1), casuale), scelte: {} };
+    s.fase = 'mikado';
+    annota(s, 'Si pescano i mikado: chi ha il più lungo comincia.');
+  } else comincia(s);
+  return s;
+}
+function comincia(s) {
   annota(s, `Pronti, partenza, ombra! Comincia ${corrente(s).nome}.`, corrente(s).id);
   evento(s, 'inizio', { chi: corrente(s).id });
-  return s;
+}
+
+/* ---------- mikado: decide l'ordine di gioco ---------- */
+
+const mikadoLiberi = s => Array.from({ length: s.mikado.quanti || s.mikado.bastoni.length }, (_, i) => i).filter(i => !Object.values(s.mikado.scelte).includes(i));
+function dopoMikado(s) {
+  if (attesi(s).length) return;
+  const { bastoni, scelte } = s.mikado;
+  s.giocatori.sort((a, b) => bastoni[scelte[b.id]] - bastoni[scelte[a.id]]);
+  s.turno = 0; s.mikado = null;
+  evento(s, 'mikado', { bastoni, ordine: s.giocatori.map(g => ({ chi: g.id, bastone: scelte[g.id] })) });
+  annota(s, `Dal mikado più lungo al più corto: ${s.giocatori.map(g => g.nome).join(', ')}.`);
+  comincia(s);
+  fase(s, 'tira');
 }
 
 /* ---------- movimento e caselle ---------- */
@@ -301,7 +325,7 @@ function avanti(s) {
 }
 
 function prossimoTurno(s) {
-  s.doppi = 0; s.daFare = [];
+  s.doppi = 0; s.daFare = []; s.costruite = [];
   const prima = s.turno;
   do { s.turno = (s.turno + 1) % s.giocatori.length; } while (corrente(s).fallito);
   if (s.turno <= prima) {
@@ -380,6 +404,7 @@ function vietatoCostruire(s, g, i) {
   if (GRUPPO[i].some(j => s.proprieta[j].ipotecata)) return 'Nel gruppo c\'è un\'ipoteca: prima riscattala.';
   const n = s.proprieta[i].case;
   if (n >= 5) return 'C\'è già un capannone.';
+  if (s.costruite && s.costruite.includes(i)) return 'Qui hai già costruito in questo turno: aspetta il prossimo.'; // manca nelle partite salvate prima
   if (GRUPPO[i].some(j => s.proprieta[j].case < n)) return 'Costruisci in modo uniforme: prima gli altri paesi del gruppo.';
   if (n === 4 ? s.banca.capannoni < 1 : s.banca.casette < 1) return n === 4 ? 'La banca ha finito i capannoni.' : 'La banca ha finito le casette.';
   if (g.soldi < costoCasa(i)) return 'Non hai abbastanza schei.';
@@ -455,8 +480,10 @@ function racimola(s, g, quanto) {
 
 /* ---------- bancarotta ---------- */
 
-function fallimento(s, g) {
-  const creditore = s.debiti[0].a && giocatore(s, s.debiti[0].a);
+/** Con `aste` la banca mette all'asta le proprietà che le tornano; altrimenti restano libere sul tabellone. */
+function fallimento(s, g, aste) {
+  const suo = s.debiti[0] && s.debiti[0].da === g.id ? s.debiti[0] : null;
+  const creditore = suo && suo.a ? giocatore(s, suo.a) : null;
   const mie = proprietaDi(s, g.id);
   for (const i of mie) if (s.proprieta[i].case) demolisciGruppo(s, g, i);
   if (creditore) {
@@ -466,13 +493,18 @@ function fallimento(s, g) {
   } else {
     for (const c of g.carte) s.mazzi[c.mazzo].push(c.id);
     for (const i of mie) { s.proprieta[i].di = null; s.proprieta[i].ipotecata = false; }
-    if (!s.opzioni.senzaAste) s.codaAste.push(...mie);
+    if (aste) s.codaAste.push(...mie);
   }
   g.soldi = 0; g.carte = []; g.fallito = true; g.fallitoAl = s.contaRegistro;
   g.nebbia = false;
   s.debiti = s.debiti.filter(d => d.da !== g.id && d.a !== g.id);
-  if (corrente(s).id === g.id) s.daFare = [];
-  annota(s, `${g.nome} va in bancarotta. ${creditore ? `Tutto ${aChi(creditore)}.` : s.opzioni.senzaAste ? 'Le sue proprietà tornano libere.' : 'La banca mette tutto all\'asta.'}`, g.id);
+  if (corrente(s).id === g.id) {
+    s.daFare = [];
+    // La carta che stava leggendo, se era da tenere, torna nel mazzo.
+    if (s.carta && carte[s.carta.mazzo][s.carta.id].esciDallaNebbia) s.mazzi[s.carta.mazzo].push(s.carta.id);
+    s.carta = null;
+  }
+  annota(s, `${g.nome} va in bancarotta. ${creditore ? `Tutto ${aChi(creditore)}.` : aste ? 'La banca mette tutto all\'asta.' : 'Le sue proprietà tornano libere.'}`, g.id);
   evento(s, 'bancarotta', { chi: g.id, a: creditore ? creditore.id : null });
   if (vivi(s).length === 1) concludi(s);
 }
@@ -513,7 +545,7 @@ function scambioScoperto(s, t) {
   return null;
 }
 function proponi(s, g, az, sostituisce = null) {
-  if (['asta', 'finita'].includes(s.fase)) no('Adesso non si può scambiare: aspetta un attimo.');
+  if (['mikado', 'asta', 'finita'].includes(s.fase)) no('Adesso non si può scambiare: aspetta un attimo.');
   const t = { id: s.prossimoId++, da: g.id, a: az.a, offre: leggiLato(az.offre), chiede: leggiLato(az.chiede) };
   const perche = scambioImpossibile(s, t) || scambioScoperto(s, t);
   if (perche) no(perche);
@@ -536,6 +568,15 @@ function turnoIn(s, g, ...fasi) {
 function esegui(perche, fn) { if (perche) no(perche); fn(); }
 
 const AZIONI = {
+  mikado(s, g, az) {
+    if (s.fase !== 'mikado') no('I mikado sono già stati pescati.', 'vecchia');
+    if (s.mikado.scelte[g.id] !== undefined) no('Il tuo mikado l\'hai già pescato.', 'vecchia');
+    if (!Number.isInteger(az.bastone) || az.bastone < 0 || az.bastone >= s.mikado.bastoni.length) no('Scegli un mikado.');
+    if (!mikadoLiberi(s).includes(az.bastone)) no('Te l\'hanno soffiato: scegline un altro.', 'preso');
+    s.mikado.scelte[g.id] = az.bastone;
+    dopoMikado(s);
+  },
+
   tira(s, g, az, casuale) {
     turnoIn(s, g, 'tira');
     const d = [1 + casuale(6), 1 + casuale(6)], doppio = d[0] === d[1];
@@ -653,6 +694,7 @@ const AZIONI = {
       evento(s, 'soldi', { chi: g.id, quanto: -costoCasa(az.casella) });
       if (p.case === 4) { s.banca.capannoni--; s.banca.casette += 4; } else s.banca.casette--;
       p.case++;
+      s.costruite = [...(s.costruite || []), az.casella];
       evento(s, 'cantiere', { chi: g.id, casella: az.casella, case: p.case });
       annota(s, `${g.nome} costruisce ${p.case === 5 ? 'un capannone' : 'una casetta a schiera'} ${aChi(caselle[az.casella])}.`, g.id);
     });
@@ -701,8 +743,17 @@ const AZIONI = {
   bancarotta(s, g) {
     if (s.fase !== 'debito' || s.debiti[0].da !== g.id) no('Non hai debiti da pagare.');
     if (liquidabile(s, g.id) >= s.debiti[0].quanto) no('Puoi ancora pagare: vendi o ipoteca qualcosa.');
-    fallimento(s, g);
+    fallimento(s, g, !s.opzioni.senzaAste);
     avanti(s);
+  },
+
+  /** Bancarotta per scelta, anche fuori dal proprio turno: va tutto alla banca, o a chi si doveva pagare. */
+  arrenditi(s, g) {
+    if (['mikado', 'asta'].includes(s.fase)) no('Adesso non puoi: aspetta un attimo.');
+    const suoTurno = corrente(s).id === g.id, debito = s.debiti[0];
+    fallimento(s, g, false);
+    // Gli altri continuano da dove erano; si va avanti solo se si aspettava proprio lui, o un pagamento a lui.
+    if (suoTurno || (debito && s.debiti[0] !== debito)) avanti(s);
   },
 
   proponi(s, g, az) { proponi(s, g, az); },
@@ -801,6 +852,15 @@ function scadeAsta(stato, idAsta) {
   return chiudi(s);
 }
 
+/** Quando il tempo per scegliere finisce, chi manca prende un mikado a caso. */
+function scadeMikado(stato, casuale) {
+  if (stato.fase !== 'mikado') return stato;
+  const s = copia(stato);
+  for (const id of attesi(s)) { const liberi = mikadoLiberi(s); s.mikado.scelte[id] = liberi[casuale(liberi.length)]; }
+  dopoMikado(s);
+  return chiudi(s);
+}
+
 /** Cosa può fare adesso un giocatore: serve al gioco per accendere i pulsanti giusti. */
 function possibili(s, id) {
   const g = giocatore(s, id);
@@ -814,7 +874,8 @@ function possibili(s, id) {
     svuota: mie.filter(i => !vietatoSvuotare(s, g, i)),
     ipoteca: mie.filter(i => !vietatoIpotecare(s, g, i)),
     riscatta: mie.filter(i => !vietatoRiscattare(s, g, i)),
-    scambia: !['asta', 'finita'].includes(s.fase)
+    scambia: !['mikado', 'asta', 'finita'].includes(s.fase),
+    arrenditi: !['mikado', 'asta', 'finita'].includes(s.fase)
   };
   if (io && s.fase === 'tira' && g.nebbia) {
     r.pagaNebbia = g.soldi >= regole.uscitaNebbia;
@@ -826,11 +887,12 @@ function possibili(s, id) {
   return r;
 }
 
-/** Stato da mandare ai giocatori: senza l'ordine dei mazzi, che è segreto. */
+/** Stato da mandare ai giocatori: senza l'ordine dei mazzi e le lunghezze dei mikado, che sono segreti. */
 function pubblico(s) {
   const { mazzi, daFare, ...resto } = s;
   return {
     ...resto,
+    mikado: s.mikado ? { quanti: s.mikado.bastoni.length, scelte: s.mikado.scelte } : null,
     mazzi: Object.fromEntries(Object.entries(mazzi).map(([k, v]) => [k, v.length])),
     // Affitto che si paga adesso su ogni casella posseduta; per le società è il moltiplicatore dei dadi.
     affitti: Object.fromEntries(Object.keys(s.proprieta).filter(i => s.proprieta[i].di).map(i => [i, affitto(s, Number(i), 1)])),
@@ -868,12 +930,13 @@ function verifica(s) {
     if (tutte.length !== carte[m].length || new Set(tutte).size !== tutte.length) guai.push(`mazzo ${m} non torna`);
   }
   if (s.fase !== 'finita' && s.fase !== 'debito' && s.debiti.length) guai.push('debito irrisolto');
+  if ((s.fase === 'mikado') !== !!s.mikado) guai.push('mikado fuori posto');
   if (s.fase !== 'finita' && !attesi(s).length) guai.push('nessuno può muovere');
   return guai;
 }
 
 module.exports = {
-  ErroreRegola, AZIONI_DI_PASSO, NEBBIA, GRUPPO, creaPartita, agisci, scadeAsta, possibili, pubblico, verifica,
+  ErroreRegola, AZIONI_DI_PASSO, NEBBIA, GRUPPO, creaPartita, agisci, scadeAsta, scadeMikado, mikadoLiberi, possibili, pubblico, verifica,
   attesi, giocatore, corrente, vivi, proprietaDi, possiede, affitto, edifici, liquidabile, patrimonio, minimo,
   puoRilanciare, gruppoCompleto, gruppoEdificato, costoCasa, costoRiscatto, valoreIpoteca, comprabile,
   vietatoCostruire, vietatoRiscattare

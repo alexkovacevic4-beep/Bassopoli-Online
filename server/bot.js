@@ -121,6 +121,11 @@ function decidi(s, id, casuale) {
   const g = M.giocatore(s, id);
   if (!g || g.fallito || s.fase === 'finita') return null;
 
+  if (s.fase === 'mikado') {
+    if (!M.attesi(s).includes(id)) return null;
+    const liberi = M.mikadoLiberi(s);
+    return { tipo: 'mikado', bastone: liberi[casuale(liberi.length)] };
+  }
   if (s.fase === 'asta') {
     if (!M.puoRilanciare(s, g)) return null;
     const minimo = M.minimo(s.asta), asta = s.asta.id;
@@ -181,6 +186,7 @@ function ripiego(s, id) {
   if (s.fase === 'asta') return M.puoRilanciare(s, g) ? { tipo: 'fermati', asta: s.asta.id } : null;
   if (!M.attesi(s).includes(id)) return null;
   switch (s.fase) {
+    case 'mikado': return { tipo: 'mikado', bastone: M.mikadoLiberi(s)[0] };
     case 'debito': return { tipo: M.liquidabile(s, id) >= s.debiti[0].quanto ? 'racimola' : 'bancarotta' };
     case 'carta': return { tipo: 'leggiCarta' };
     case 'compra': return { tipo: 'rifiuta' };

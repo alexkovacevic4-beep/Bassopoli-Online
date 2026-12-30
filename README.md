@@ -25,6 +25,18 @@ Serve [Node.js](https://nodejs.org) (dalla 18 in su). La prima volta, nella cart
 
 Nella sala d'attesa chi ospita sceglie quanto durano le aste, oppure **Senza aste**: chi non compra passa oltre e la casella resta libera per il prossimo.
 
+### Chi comincia
+
+Prima della partita ognuno pesca un mikado dal tovagliolo: chi ha il più lungo gioca per primo, poi si va in ordine di lunghezza. Chi non sceglie entro 25 secondi ne prende uno a caso. Le lunghezze le sa solo il server finché non hanno pescato tutti.
+
+### Case
+
+Servono tutti i paesi del colore, senza ipoteche, e si costruisce in modo uniforme. In ogni paese si costruisce **una volta per turno**, anche se si fa doppio.
+
+### Arrendersi
+
+"Bancarotta", nel menu della partita, si può premere in qualsiasi momento tranne durante un'asta: si perde tutto e le proprietà tornano libere, senza aste. Chi in quel momento deve pagare un altro giocatore lascia tutto a lui.
+
 ## Comandi
 
 La telecamera si muove da sola: segue dadi, pedine, acquisti, cantieri e treni. Clic su una casella (o sul suo edificio nel plastico) per la carta, clic su un giocatore per le sue proprietà. Per scambiare: "Scambia" quando tocca a te, oppure "Proponi uno scambio" dal pannello o dalla carta di un altro giocatore, anche fuori dal tuo turno; chi riceve può accettare, rilanciare, rifiutare o pensarci. Ipoteche, vendite, scambi e altre mosse senza ritorno chiedono conferma. "Grafica", nel menu, cambia qualità (alta, media, bassa); "Fps" mette un limite ai fotogrammi (60, 90, senza limite) per non far lavorare la scheda video più del necessario, e in secondo piano il gioco scende da solo a 30; "Schermo", o F11, passa dalla finestra allo schermo intero in finestra e viceversa.

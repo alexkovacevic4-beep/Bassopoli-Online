@@ -13,6 +13,7 @@ var foglio: Control # il contratto intero, quando si vede
 var di_chi_e: Label # la scritta in cima alla carta
 var tasti: Control # i pulsanti sulla carta
 var scambio := Scambio.new(self)
+var mikado := Mikado.new(self)
 var striscia := PanelContainer.new() # le proposte rimandate e la mia in attesa
 var rimandati := {} # le proposte a cui si è detto "Ci penso"
 var velo := ColorRect.new() # la richiesta di conferma, davanti a tutto
@@ -39,7 +40,7 @@ func _init(principale: Node) -> void:
 	main = principale
 	visible = false; mouse_filter = MOUSE_FILTER_IGNORE; set_anchors_preset(PRESET_FULL_RECT)
 	testata = _tondino("menu", _apri_tendina); reazioni = _tondino("chat", _apri_frasi)
-	for c in [persone, banconote, reazioni, lato, striscia, azioni, ventaglio, carta, fine, testata, tendina, frasi, scambio, velo]: add_child(c)
+	for c in [mikado, persone, banconote, reazioni, lato, striscia, azioni, ventaglio, carta, fine, testata, tendina, frasi, scambio, velo]: add_child(c)
 	velo.color = Color(0.03, 0.08, 0.16, 0.55); velo.set_anchors_preset(PRESET_FULL_RECT); velo.visible = false; velo.z_index = 5
 	ventaglio.scelta.connect(func(i): apri(-1 if scheda == i else i))
 	persone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 16); persone.add_theme_constant_override("separation", 8); persone.mouse_filter = MOUSE_FILTER_IGNORE
@@ -58,7 +59,7 @@ func _init(principale: Node) -> void:
 
 func nascondi() -> void:
 	if dorso: dorso.queue_free(); dorso = null
-	visible = false; velo.visible = false; scambio.chiudi(); striscia.visible = false; rimandati = {}; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
+	visible = false; velo.visible = false; scambio.chiudi(); mikado.chiudi(); striscia.visible = false; rimandati = {}; m = {}; scheda = -1; di_chi = ""; torna = ""; inviato = -1; toccava = ""; classifica_chiusa = false
 	ventaglio.svuota(); banconote.svuota()
 	for p in [lato, carta, fine, tendina, frasi]: p.visible = false
 	main.tavolo.scarto = 0.0; da_solo = false
@@ -148,7 +149,7 @@ func mostra(nuovo: Dictionary) -> void:
 func rifai() -> void:
 	if m.is_empty(): return
 	if velo.visible and vale.is_valid() and not vale.call(): velo.visible = false # nel frattempo è cambiato qualcosa
-	_persone(); _azioni(); _striscia(); _mano(); _carta(); _lato(); _fine(); scambio.aggiorna()
+	_persone(); _azioni(); _striscia(); _mano(); _carta(); _lato(); _fine(); scambio.aggiorna(); mikado.aggiorna()
 	if tendina.visible: _riempi_tendina()
 
 ## Le mie proprietà e i miei schei.
@@ -181,10 +182,21 @@ func _riempi_tendina() -> void:
 	for b in [q, r, f] + volumi: b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_override("font", Stile.titoli)
 	var figli := [Stile.riga([Stile.largo(Stile.testo("Giro %d%s" % [s.giro, " di %d" % s.opzioni.giri if s.opzioni.giri else ""], 20, Stile.K, Stile.titoli)), Stile.pannello(Stile.testo(m.codice, 20, Stile.K, Stile.titoli), Stile.GIALLO, 7, 10, 0)]), Stile.filo(),
 		_voce("Copia il codice" if main._online() else "Copia l'invito", func(): DisplayServer.clipboard_set(main.invito()); main.avviso("Copiato: chi ha perso la linea rientra da solo dal suo gioco.")),
-		q, r, f] + volumi + [_voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
+		q, r, f] + volumi + [_voce_bancarotta(), _voce("Esci", _esci), Stile.filo(), Stile.testo("Ultime mosse", 16, Color(Stile.K, 0.7), Stile.titoli)]
 	for mossa in s.registro.slice(-5):
 		var l := Stile.entro(Stile.testo(mossa.testo, 16, Stile.K, null, true), 310); figli.append(l)
 	tendina.add_child(Stile.colonna(figli, 5)); tendina.reset_size()
+## Arrendersi quando si vuole, anche se non è il proprio turno.
+func _voce_bancarotta() -> Button:
+	if not (m.puoi is Dictionary and m.puoi.get("arrenditi", false)): return null
+	var a = m.partita.debiti[0].a if _indebitato() else null # chi deve pagare un giocatore lascia tutto a lui
+	var altri: Array = m.partita.giocatori.filter(func(g): return g.id != m.tu and not g.fallito)
+	var spiega := "Perdi tutti i tuoi schei e gli edifici, e le tue proprietà tornano libere." if a == null else "Perdi tutto: schei e proprietà vanno %s, che devi ancora pagare." % _a_chi(a)
+	spiega += " Resta solo %s, che vince la partita." % altri[0].nome if altri.size() == 1 else " Resti a guardare fino alla fine."
+	var b := _voce("Bancarotta", func(): chiedi("Dichiarare bancarotta?", spiega + " Non si torna indietro.", "Mi arrendo", func(): agisci({"tipo": "arrenditi"}),
+		func(): return m.puoi is Dictionary and m.puoi.get("arrenditi", false) and a == (m.partita.debiti[0].a if _indebitato() else null)))
+	for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(q, Stile.ROSSO)
+	return b
 func _apri_frasi() -> void:
 	tendina.visible = false; frasi.visible = not frasi.visible
 	if frasi.get_child_count(): return
@@ -206,7 +218,7 @@ func _persone() -> void:
 	for k in s.giocatori.size():
 		var g: Dictionary = s.giocatori[k]
 		var p := _p(g.id)
-		var tocca: bool = k == s.turno and s.fase != "finita"
+		var tocca: bool = not s.mikado.scelte.has(g.id) if s.fase == "mikado" else k == s.turno and s.fase != "finita"
 		# una targhetta del colore della pedina; quella di chi gioca è più lunga e bordata di bianco
 		var colore := _colore(g.id)
 		var su := Stile.sopra(colore, 0.5)
@@ -248,7 +260,7 @@ func _vola(da: Control, t: String, colore: Color, sfondo: Color, dura: float) ->
 func _avvisa() -> void:
 	var s: Dictionary = m.partita
 	var adesso := ""
-	if m.puoi is Dictionary and m.puoi.tocca: adesso = "asta%d" % s.asta.id if s.asta != null else "debito" if s.fase == "debito" else "turno%d" % s.contaTurni
+	if m.puoi is Dictionary and m.puoi.tocca: adesso = "asta%d" % s.asta.id if s.asta != null else s.fase if s.fase in ["debito", "mikado"] else "turno%d" % s.contaTurni
 	if adesso and adesso != toccava and not get_window().has_focus(): get_window().request_attention()
 	if adesso.begins_with("turno") and adesso != toccava: Suoni.suona("turno")
 	toccava = adesso
@@ -275,6 +287,7 @@ func _azioni() -> void:
 	var cor: Dictionary = s.giocatori[s.turno]
 	var mio: bool = q.tocca
 	if s.fase == "finita": _blocco("Vince %s!" % _g(s.vincitore).nome, "Paga da bere.", [Stile.tasto("Classifica", func(): classifica_chiusa = false; _fine(), "Primo")], true); return
+	if s.fase == "mikado": azioni.visible = false; return # si sceglie dal tovagliolo
 	if s.asta != null: _asta(s.asta, q, io); return
 	for t in s.scambi:
 		if t.a == m.tu and not rimandati.has(t.id) and s.carta == null:
@@ -472,6 +485,8 @@ func _gestione(i: int) -> Array:
 	var affitto: int = m.partita.affitti[str(i)] if m.partita.affitti.get(str(i)) != null else 0
 	var ancora := func(cosa: String): return func(): return puo(cosa, i) and m.partita.proprieta[str(i)].case == p.case
 	if puo("costruisci", i): r.append(_tasto("%s -%s" % ["Capannone" if p.case == 4 else "Casetta", Stile.schei(g.costoCasa)], {"tipo": "costruisci", "casella": i, "case": p.case}, "Verde"))
+	elif p.case < 5 and m.partita.get("costruite", []).has(i) and m.partita.giocatori[m.partita.turno].id == m.tu:
+		r.append(Stile.tasto("Al prossimo turno", func(): pass, "Button", false)); r[-1].tooltip_text = "Si costruisce una volta per paese a ogni turno"
 	@warning_ignore("integer_division")
 	if puo("vendi", i): r.append(_delicato("Vendi %s +%s" % ["capannone" if p.case == 5 else "casetta", Stile.schei(g.costoCasa / 2)], "Button", "Vendere %s a %s?" % ["il capannone" if p.case == 5 else "una casetta", c.nome], "Ricevi %s, la metà di quanto costa. L'affitto scende da %s a %s." % [Stile.schei(g.costoCasa / 2), Stile.schei(affitto), Stile.schei(c.affitti[p.case - 1] * (2 if p.case == 1 else 1))], "Vendi", {"tipo": "vendi", "casella": i, "case": p.case}, ancora.call("vendi")))
 	elif puo("svuota", i) and p.case == 5: r.append(_delicato("Vendi tutto il gruppo", "Button", "Vendere tutti gli edifici?", "La banca non ha casette da darti in cambio del capannone: puoi solo vendere tutti gli edifici del gruppo %s, a metà prezzo." % g.nome.to_lower(), "Vendi tutto", {"tipo": "svuotaGruppo", "casella": i}, ancora.call("svuota")))

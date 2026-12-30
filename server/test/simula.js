@@ -8,13 +8,19 @@ const caso = require('./caso');
 
 function gioca(n, limite, conti) {
   const rnd = caso(1000 + n), numero = 2 + n % 5, giri = n % 4 === 3 ? 20 : 0;
-  let s = M.creaPartita(pedine.slice(0, numero).map((p, i) => ({ id: 'p' + i, nome: nomiBot[i], pedina: p.id })), { giri, senzaAste: n % 3 === 2 }, rnd); // una su tre senza aste
+  let s = M.creaPartita(pedine.slice(0, numero).map((p, i) => ({ id: 'p' + i, nome: nomiBot[i], pedina: p.id })), { giri, senzaAste: n % 3 === 2, mikado: n % 2 === 0 }, rnd); // una su tre senza aste
   let mosse = 0;
   try {
     while (s.fase !== 'finita' && s.contaTurni < limite) {
       if (++mosse > limite * 60) throw new Error('troppe mosse: la partita gira a vuoto');
       // Ogni tanto l'asta scade da sola, come quando finisce il conto alla rovescia.
       if (s.asta && rnd(40) === 0) s = M.scadeAsta(s, s.asta.id);
+      else if (s.mikado && rnd(10) === 0) s = M.scadeMikado(s, rnd);
+      // In una partita su cinque ogni tanto qualcuno si arrende, nel momento più scomodo.
+      else if (n % 5 === 4 && rnd(400) === 0) {
+        const stufi = s.giocatori.filter(g => M.possibili(s, g.id).arrenditi);
+        if (stufi.length) { conti.azioni.arrenditi = (conti.azioni.arrenditi || 0) + 1; s = M.agisci(s, stufi[rnd(stufi.length)].id, { tipo: 'arrenditi' }, rnd); }
+      }
       else {
         // Si parte da un giocatore a caso: così le aste e gli scambi arrivano in ordine sparso.
         const inizio = rnd(numero);

@@ -32,6 +32,7 @@ const TEMPI = {
   battito: 10000,      // ogni quanto si controlla se i giocatori rispondono
   rilancio: 8000,      // tempo minimo garantito dopo ogni rilancio
   raffica: 30,         // messaggi di fila accettati da un giocatore, poi 10 al secondo
+  mikado: 25000,       // tempo per scegliere il mikado; 0 = si comincia senza (solo per i test)
   asta: null,          // solo per i test: durata delle aste in millisecondi
   bot: 1               // moltiplicatore dei tempi dei bot e delle animazioni
 };
@@ -154,7 +155,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
     const st = {
       codice, capo: null, contatore: 0, giocatori: [], spettatori: new Set(), partita: null,
       opzioni: { giri: 0, asta: 15, velocita: 'normale' }, attivita: Date.now(),
-      asta: null, animazioneFino: 0, timer: null, timerAsta: null, timerSalva: null, ferma: true
+      asta: null, mikado: 0, animazioneFino: 0, timer: null, timerAsta: null, timerSalva: null, ferma: true
     };
     stanze.set(codice, st);
     return st;
@@ -196,7 +197,9 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       giocatori: st.giocatori.map(g => ({ id: g.id, nome: g.nome, pedina: g.pedina, bot: g.bot, collegato: g.bot || !!g.ws, automatico: !!g.automatico })),
       partita: p,
       astaMs: st.partita && st.partita.asta && st.asta ? Math.max(0, st.asta.fine - Date.now()) : null,
-      astaDurata: st.asta ? st.asta.durata : null
+      astaDurata: st.asta ? st.asta.durata : null,
+      mikadoMs: st.partita && st.partita.fase === 'mikado' && st.mikado ? Math.max(0, st.mikado - Date.now()) : null,
+      mikadoDurata: T.mikado
     };
   }
   /** `anima` dice al gioco che gli eventi nello stato sono nuovi e vanno mostrati. */
@@ -216,7 +219,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
   /** Quanto dura nel gioco l'animazione degli eventi (stessi tempi di gioco/tavolo.gd). */
   function durataAnimazione(eventi) {
     return eventi.reduce((t, e) => t +
-      (e.tipo === 'dadi' ? 1900 : e.tipo === 'nebbia' ? 2200 : e.tipo === 'acquisto' || (e.tipo === 'aggiudicata' && e.chi) ? 2000 :
+      (e.tipo === 'mikado' ? 3000 + 400 * e.ordine.length : e.tipo === 'dadi' ? 1900 : e.tipo === 'nebbia' ? 2200 : e.tipo === 'acquisto' || (e.tipo === 'aggiudicata' && e.chi) ? 2000 :
         e.tipo === 'muovi' ? Math.abs(e.passi) * Math.min(200, 2600 / Math.abs(e.passi)) + 300 : 0), 0);
   }
   const ritmo = st => T.bot * (VELOCITA[st.opzioni.velocita] || 1);
@@ -272,6 +275,11 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
         st.ferma = false;
         for (const g of st.giocatori) if (!g.bot && !g.ws && !g.uscito) g.scollegatoDal = ora;
         if (s.asta) { orologioAsta(st); trasmetti(st); }
+        if (s.fase === 'mikado') { st.mikado = ora + T.mikado; trasmetti(st); }
+      }
+      if (s.fase === 'mikado') {
+        if (ora >= st.mikado) return applica(st, M.scadeMikado(s, casuale));
+        scadenze.push(st.mikado - ora);
       }
       const attesi = M.attesi(s);
       let mossa = null, cambiato = false;
@@ -285,7 +293,7 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       }
       if (cambiato) trasmetti(st);
       if (mossa) {
-        const pausa = s.fase === 'carta' ? 4700 : s.fase === 'asta' ? 900 + casuale(1400) : s.fase === 'fine' ? 900 : 1100;
+        const pausa = s.fase === 'carta' ? 4700 : s.fase === 'asta' ? 900 + casuale(1400) : s.fase === 'fine' ? 900 : s.fase === 'mikado' ? 700 + casuale(1100) : 1100;
         st.timer = setTimeout(() => muoviBot(st, mossa.id), Math.max(0, st.animazioneFino - ora) + pausa * ritmo(st));
         return;
       }
@@ -448,8 +456,8 @@ function avvia({ porta = PORTA, host = '0.0.0.0', cartella = path.join(__dirname
       const st = daCapo(ws);
       inSala(st);
       if (st.giocatori.length < 2) no('Serve almeno un altro giocatore: invita qualcuno o aggiungi un bot.');
-      st.ferma = false; st.animazioneFino = 0; st.asta = null;
-      applica(st, M.creaPartita(st.giocatori, { giri: st.opzioni.giri, senzaAste: st.opzioni.asta === 0 }, casuale));
+      st.ferma = false; st.animazioneFino = 0; st.asta = null; st.mikado = Date.now() + T.mikado;
+      applica(st, M.creaPartita(st.giocatori, { giri: st.opzioni.giri, senzaAste: st.opzioni.asta === 0, mikado: T.mikado > 0 }, casuale));
     },
     rivincita(ws) {
       const st = daCapo(ws);
